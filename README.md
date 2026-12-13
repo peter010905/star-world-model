@@ -13,17 +13,17 @@
 
 ## 🔥 Core Highlights (100% Action-Less Raw Video, Held-Out Test)
 
-### 1. Anti-Hacking Audit & Visual Breakthrough (`STAR-D v3`, 0% LPIPS Loss)
+### 1. Before vs. After: TinyWorlds (`2.1 FPS`) vs. `STAR-D v3` (`24.7 / 12.3 FPS`, 0% LPIPS Loss)
+Evaluated on the **exact same 64 held-out `test` scenes (Protocol P2, 16 steps)** as TinyWorlds: **`STAR-D v3` sweeps TinyWorlds 9/9 on EVERY metric** — PSNR **`13.67 → 20.83 dB (+7.16 dB)`**, AlexNet LPIPS **`.348 → .132 (-62%)`**, independent VGG16 **`.466 → .231 (-50%)`**, SSIM **`.408 → .664`**, while running **11.8× faster (`24.7 FPS`, 2-step)**.
+
+![Before vs After: TinyWorlds vs STAR-D v3 across all 9 games](demo/v8_tw_vs_v3_9games.gif)
+
+### 2. Anti-Hacking Audit & Visual Proof (`STAR-D v3`, 0% LPIPS Loss)
 Training 1-step Shortcut models directly with `AlexNet LPIPS` (`STAR-D v2`) wins 9/9 on `AlexNet`, yet **loses to `EDM 6-step` on 6/9 games on independent `VGG-LPIPS16`**, leaks `z_0` Gaussian grain onto flat skies, and breaks Pong ball physics. **`STAR-D v3`** (`star/diamond_rfx.py`) combines straight Rectified Flow + exact MMSE `c_skip/c_out` `x_1`-prediction (`c_skip(0)=0`) + Logit-Normal timestep sampling with **ZERO perceptual/LPIPS loss** — sweeping `EDM 6-step` **9/9**, beating `v2` on background grain **9/9**, and **beating the Copy baseline on the 9-game macro average for the first time** (`VGG16 .223 vs .236`, 95% CI `[-.022, -.005]`).
 
 ![Anti-Hacking Audit and Speed-Fidelity Frontier](demo/v8_audit_hack.png)
 
 ![Zelda, PicoDoom, Ninja, Pong Held-Out Test Comparison](demo/v8_hack_vs_v3.gif)
-
-### 2. All 9 Games Simultaneous Held-Out Test Rollout (`GT` vs `STAR-D v3`, 32 Steps)
-A single `STAR-D v3` checkpoint supports **2-step real-time (`24.7 FPS`, 11.8× faster than TinyWorlds)** and **4-step peak fidelity (`12.3 FPS`)**.
-
-![All 9 Games Held-Out Test Rollout](demo/v8_9games_test.gif)
 
 ### 3. `STAR-M`: Map-Logic Planning & Persistent Tile Canvas Memory (`40.4 FPS`)
 Stores only 16×16 discrete tile IDs (zero pixel copy-paste; pure neural rendering) to restore starting terrain after 32-step out-and-back loops: **CoinRun `+13.9 dB`**, **Ninja `+4.5 dB`**, **Jumper `+0.8 dB`** on held-out `test`.
