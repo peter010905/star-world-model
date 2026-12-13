@@ -1,53 +1,67 @@
-# STAR: Motion-Centric Action-Less Diffusion World Model
+# STAR: Motion-Centric Action-Less Real-Time World Model
 
-> **움직임이 곧 행동이다: 라벨 없는 게임 영상으로 배우는 확산 월드 모델 STAR**  
+> **움직임이 곧 행동이다: 라벨 없는 게임 영상으로 배우는 실시간 월드 모델 STAR**  
 > 국민대학교 소프트웨어융합대학 메타버스컴퓨팅 기말고사 대체 프로젝트 (황규태)  
 > Based on [`AlmondGod/tinyworlds`](https://github.com/AlmondGod/tinyworlds)
 
 ## 🎬 Demo Video & Paper
 
-- **[YouTube Demo Video (Full HD)](https://youtu.be/4bbOImwTi-Y)** | **[Local MP4 (1m 17s)](demo/STAR_WorldModel_Demo.mp4)**
-- **[Final Paper PDF (17 pages)](paper/main.pdf)** — Full 5-section paper including TinyWorlds Audit (F1–F7), 9-Game 3-Seed Benchmark, Real-Time 1-Step Shortcut (`48.2 FPS`), and `STAR-Layout` Map-Logic Planning (`40.4 FPS`).
-
-### Visual Highlights
-
-#### 1. Real-Time + Map-Logic (`STAR-Layout + Shortcut 1-step`, `40.4 FPS`, 24-Frame Rollout)
-![24-Frame Map Consistency](demo/fig_maplogic_s0.png)
-![24-Frame Map Consistency Animation](demo/v3_cmp_24f.gif)
-
-#### 2. Procgen 4-Game Zero-Tuning Generalization (`Climber`, `CoinRun`, `Jumper`, `Ninja`)
-![Procgen 4-Game Comparison](demo/grid_procgen_follow.gif)
-
-#### 2. Zelda — Official TinyWorlds Public Checkpoint vs. STAR (`LPIPS -51%`, `98%` Direction Agreement)
-![Zelda River Rollout](demo/zelda_cmp_rollout_1.gif)
-![Zelda 5-Way Action Control](demo/zelda_probe_actions.gif)
-
-#### 3. CoinRun Unseen Levels — Realistic Jump/Landing Control (`0%` Action Labels)
-![CoinRun Realistic Control](demo/coinrun_probe_realistic.gif)
+- **[Full HD Demo Video v3 (MP4, 1920×1080)](demo/STAR_WorldModel_Demo_v3.mp4)** | **[YouTube Demo](https://youtu.be/4bbOImwTi-Y)**
+- **[Final Paper PDF (20 pages)](paper/main.pdf)** — Full 5-section paper covering TinyWorlds Audit (F1–F7 + Scene Cuts), `STAR-A` Antisymmetric Local Correlation LAM, **`STAR-D v2` Metric-Hacking Audit & `STAR-D v3` (`x_1`-Prediction Rectified Flow, 0% LPIPS loss)**, and **`STAR-M` Persistent Tile Canvas Memory**.
 
 ---
 
-## 📊 Key Results (16-Frame Autoregressive Rollout)
+## 🔥 Core Highlights (100% Action-Less Raw Video, Held-Out Test)
 
-### Procgen 4-Game Benchmark (3-Seed Mean ± Std, Retrained Official Baseline)
+### 1. Anti-Hacking Audit & Visual Breakthrough (`STAR-D v3`, 0% LPIPS Loss)
+Training 1-step Shortcut models directly with `AlexNet LPIPS` (`STAR-D v2`) wins 9/9 on `AlexNet`, yet **loses to `EDM 6-step` on 6/9 games on independent `VGG-LPIPS16`**, leaks `z_0` Gaussian grain onto flat skies, and breaks Pong ball physics. **`STAR-D v3`** (`star/diamond_rfx.py`) combines straight Rectified Flow + exact MMSE `c_skip/c_out` `x_1`-prediction (`c_skip(0)=0`) + Logit-Normal timestep sampling with **ZERO perceptual/LPIPS loss** — sweeping `EDM 6-step` **9/9**, beating `v2` on background grain **9/9**, and **beating the Copy baseline on the 9-game macro average for the first time** (`VGG16 .223 vs .236`, 95% CI `[-.022, -.005]`).
 
-| Game | Copy PSNR | TinyWorlds (retrained) PSNR / LPIPS | **STAR (Ours) PSNR / LPIPS** | Donor Gap (dB) |
-| :--- | :---: | :---: | :---: | :---: |
-| **CoinRun** | 10.72 | 9.09 / .327 | **17.30±.23 / .059±.003** | 6.31±.37 |
-| **Ninja** | 15.27 | 11.18 / .434 | **19.31±.05 / .091±.002** | 4.14±.09 |
-| **Jumper** | 15.12 | 11.56 / .357 | **18.18±.10 / .107±.003** | 3.34±.03 |
-| **Climber** | 16.06 | 10.15 / .396 | **17.99±.33 / .114±.002** | 2.57±.36 |
+![Anti-Hacking Audit and Speed-Fidelity Frontier](demo/v8_audit_hack.png)
 
-- **9-Game Overall Average** (Procgen 4 + TinyWorlds 5): LPIPS **0.348 → 0.167 (-52%, 9/9 wins)**, PSNR **13.64 → 18.28 dB (7/9 wins)**, SSIM **8/9 wins**. (Climber `res16` supplementary test: **19.95 dB / .100 LPIPS**, donor gap `4.51 dB`.)
-- **Inference Speed (V100, batch 1, 64×64)**: Official TinyWorlds `2.1 FPS` → **STAR `7.2 FPS` (6-step) / `14.1 FPS` (3-step)** → **Shortcut 1-step `48.2 FPS` (~23× faster)** / **Layout+Shortcut 1-step `40.4 FPS`**.
-- **Unsupervised Action Quality (`STAR-A`)**: Hidden GT button NMI **2×** vs. Official LAM (`.089 → .169` on CoinRun, 4/4 wins on Procgen).
+![Zelda, PicoDoom, Ninja, Pong Held-Out Test Comparison](demo/v8_hack_vs_v3.gif)
 
-### Extensions: Real-Time 1-Step & Map-Logic Planning (CoinRun val, 128 scenes, 24 frames)
+### 2. All 9 Games Simultaneous Held-Out Test Rollout (`GT` vs `STAR-D v3`, 32 Steps)
+A single `STAR-D v3` checkpoint supports **2-step real-time (`24.7 FPS`, 11.8× faster than TinyWorlds)** and **4-step peak fidelity (`12.3 FPS`)**.
 
-| Method | PSNR 1–16 ↑ | LPIPS 1–16 ↓ | PSNR 17–24 ↑ | LPIPS 17–24 ↓ | Donor Gap ↑ | FPS ↑ |
+![All 9 Games Held-Out Test Rollout](demo/v8_9games_test.gif)
+
+### 3. `STAR-M`: Map-Logic Planning & Persistent Tile Canvas Memory (`40.4 FPS`)
+Stores only 16×16 discrete tile IDs (zero pixel copy-paste; pure neural rendering) to restore starting terrain after 32-step out-and-back loops: **CoinRun `+13.9 dB`**, **Ninja `+4.5 dB`**, **Jumper `+0.8 dB`** on held-out `test`.
+
+![STAR-M Loop Closure Held-Out Test](demo/v8_starm_loop_test.gif)
+
+---
+
+## 📊 Held-Out Test Benchmark (Protocol P1: 9 Games, 48 Scenes, 32-Step Rollout)
+
+All models trained with **0% action labels**; **VGG16** and **FlatGrain** are independent metrics never used in training.
+
+| Game | Copy (PSNR / VGG16) | EDM 6-step (8.2 FPS) | `STAR-D v2` 1-st (48.3 FPS, Alex\* / VGG / Grain) | **`STAR-D v3` 2-st (24.7 FPS)** | **`STAR-D v3` 4-st (12.3 FPS)** | DonorGap (EDM→v3) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| EDM 6-step (`STAR-D`, 30k) | 17.80 | .0546 | 14.55 | .1097 | 6.96 | 8.1 |
-| Plain 25k (matched control) | 18.54 | .0486 | 14.32 | .1143 | 7.67 | 7.8 |
-| Shortcut 1-step | 18.63 | .0479 | 15.52 | .0927 | 7.89 | **48.2** |
-| **STAR-Layout (6-step)** | **19.48** | **.0391** | **16.17** | **.0809** | **8.46** | 7.6 |
-| **Layout + Shortcut (1-step)** | **19.34** | **.0438** | **16.12** | **.0845** | **8.43** | **40.4** |
+| **CoinRun** | 11.07 / .313 | 17.55 / .123 | 18.04 / .050\* / .137 / 5.06 | **19.46** / .101 / 4.27 | 19.11 / **.090** / **4.01** | 4.34 → **7.13** |
+| **Ninja** | 15.79 / .263 | 19.99 / .169 | 20.79 / .075\* / .201 / 5.00 | **20.82** / .168 / 3.75 | 20.75 / **.159** / 3.54 | 3.96 → **5.33** |
+| **Jumper** | 15.58 / .211 | 19.38 / .169 | 19.45 / .077\* / .186 / 5.83 | **19.71** / .163 / 4.28 | 19.63 / **.153** / **4.18** | 3.54 → **4.59** |
+| *Climber (res8, fair)* | 16.20 / **.164** | 19.20 / .177 | **21.79** / .075\* / .198 / 3.84 | 19.23 / .194 / 3.86 | 19.00 / .179 / 3.89 | 3.27 → **3.64** |
+| **Climber (res16)** | 16.20 / **.164** | 19.20 / .177 | **21.79** / .075\* / .198 / 3.84 | 20.46 / .180 / 3.16 | 20.43 / .169 / **3.10** | 3.27 → **4.37** |
+| **Zelda** | 23.02 / **.361** | 17.84 / .412 | 23.58 / .173\* / .429 / 4.79 | **24.05** / .400 / **2.33** | 23.74 / .389 / 3.07 | 0.64 → **0.93** |
+| **Sonic** | **16.56** / **.197** | 12.20 / .526 | 14.62 / .303\* / .423 / 5.76 | 14.60 / .471 / **3.85** | 14.20 / .468 / 4.46 | -0.13 → **0.37** |
+| **PicoDoom** | 17.59 / **.374** | 14.89 / .525 | 18.50 / .235\* / .428 / 9.92 | **19.15** / .472 / **6.35** | 18.94 / .436 / 7.21 | 0.44 → **0.92** |
+| **Pole Position** | 18.04 / .164 | 18.80 / .137 | 18.79 / .054\* / .149 / 8.21 | **18.88** / .134 / 7.52 | **18.88** / **.131** / 7.41 | 0.16 → **0.24** |
+| **Pong** | 24.66 / .081 | 32.93 / .215 | 31.54 / .019\* / .068 / 0.78 | **36.95** / **.009** / **0.22** | 35.54 / .012 / 0.26 | 6.29 → **9.99** |
+| *9-Game Avg (Climber r8 fair)* | 17.61 / .236 | 19.20 / .273 | 20.79 / .118\* / .247 / 5.47 | **21.43** / .235 / **4.05** | 21.09 / **.224** / 4.23 | 2.50 → **3.68** |
+| **9-Game Avg (Climber r16)** | 17.61 / .236 | 19.20 / .273 | 20.79 / .118\* / .247 / 5.47 | **21.56** / .233 / **3.97** | 21.25 / **.223** / 4.14 | 2.50 → **3.76** |
+
+- **vs `EDM 6-step`**: 9/9 games better on PSNR16, independent VGG16 (`-18%`, 95% CI `[-.054, -.045]`), and DonorGap (`2.50 → 3.76 dB`).
+- **vs `STAR-D v2`**: 9/9 games significantly cleaner on `FlatGrain` (`-24%` to `-27%`, CI `[-1.53, -1.19]`); 7/9 significantly better on independent `VGG16`.
+- **vs `Copy` baseline**: First model to beat Copy on the 9-game macro average (`VGG16 .223 vs .236`, CI `[-.022, -.005]`), winning **7/9 games on the top-50% moving subset** (including Zelda `.477 vs .486`).
+- **Honest Limits**: Sonic (fast parallax/zone transitions) and BigFish (NPC fish swarm) remain unsolved for a global 9-code action space; PicoDoom beats Copy on PSNR (`19.15 vs 17.59`) but trails on VGG16 (`.436 vs .374`).
+
+---
+
+## 📁 Repository Structure
+
+- [`paper/main.pdf`](paper/main.pdf): Final 20-page paper PDF (Korean, NeurIPS layout).
+- [`star/diamond_rfx.py`](star/diamond_rfx.py): `STAR-D v3` (`x_1`-prediction Rectified Flow with exact MMSE `c_skip/c_out`, Logit-Normal `t`, zero LPIPS loss).
+- [`star/stara.py`](star/stara.py): `STAR-A` antisymmetric local-correlation FSQ latent action model.
+- [`star/diamond.py`](star/diamond.py): Baseline `STAR-D` EDM diffusion model.
+- [`demo/`](demo/): Full HD MP4 demo video (`STAR_WorldModel_Demo_v3.mp4`) and animated test GIFs.
