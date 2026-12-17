@@ -1,6 +1,6 @@
 """Shared data, split and metric utilities for the STAR world-model study."""
 import os, json, math, time
-import numpy as np, h5py, torch, torch.nn.functional as F
+import numpy as np, torch, torch.nn.functional as F
 
 ROOT = os.environ.get("STAR_ROOT", "/p")
 # stride follows the official loaders (60 // fps): pong/sonic/pole/zelda fps=15 -> 4, picodoom fps=30 -> 2
@@ -18,6 +18,8 @@ GAMES = {
     "maze":     dict(h5="maze_frames.h5", stride=1, skip=0),
 }
 SPLIT = (0.8, 0.1, 0.1)
+for _game in "bossfight caveflyer chaser climber dodgeball fruitbot heist leaper miner plunder".split():
+    GAMES[_game] = dict(h5=f"{_game}_frames.h5", stride=1, skip=0)
 
 
 def load_frames(game, device="cuda"):
@@ -26,6 +28,7 @@ def load_frames(game, device="cuda"):
     if os.path.exists(cache):
         arr = np.load(cache, mmap_mode="r")
     else:
+        import h5py
         with h5py.File(f"{ROOT}/data/{GAMES[game]['h5']}", "r") as f:
             arr = f["frames"][GAMES[game]["skip"]:]
         if arr.shape[1] != 64:
@@ -38,17 +41,72 @@ def load_frames(game, device="cuda"):
     return torch.from_numpy(np.ascontiguousarray(arr)).to(device)
 
 
+def split_boundaries(game, length):
+    """The fitting pool and its diagnostic slice both precede the explicit holdout."""
+    if game not in GAMES:
+        raise ValueError(f"unknown game {game!r}")
+    if length <= 0:
+        raise ValueError(f"length must be positive: {length}")
+    h5_path = f"{ROOT}/data/{GAMES[game]['h5']}"
+    boundary = None
+    if os.path.exists(h5_path):
+        import h5py
+        with h5py.File(h5_path, "r") as h5:
+            boundary = h5.attrs.get("test_start_frame")
+    if boundary is None:
+        return int(.8 * length), int(.9 * length), int(.8 * length)
+    boundary = int(boundary) - GAMES[game]["skip"]
+    if not 0 < boundary < length:
+        raise ValueError(f"invalid test boundary: {game} {boundary}/{length}")
+    return int(.9 * boundary), boundary, boundary
+
+
+def episode_ids(game, length):
+    """Use saved terminal flags as the authoritative boundary record when present."""
+    if game not in GAMES:
+        raise ValueError(f"unknown game {game!r}")
+    base = f"{ROOT}/data/{game}"
+    skip = GAMES[game]["skip"]
+    if os.path.exists(base + "_dones.npy"):
+        done = np.load(base + "_dones.npy")[skip:skip + length]
+        if len(done) != length:
+            raise ValueError(f"{game}: incorrect dones length")
+        return np.concatenate(([0], np.cumsum(done[:-1], dtype=np.int64)))
+    if os.path.exists(base + "_epid.npy"):
+        epid = np.load(base + "_epid.npy")[skip:skip + length]
+        if len(epid) != length:
+            raise ValueError(f"{game}: incorrect epid length")
+        return epid
+    return None
+
+
+def cutfree_windows(W, thr_mean=25, thr_abs=60):
+    """Drop windows that straddle a scene cut (games without episode ids). A cut is a consecutive pair at raw stride s whose
+    mean-brightness change >= thr_mean or mean |diff| >= thr_abs (uint8)."""
+    X, s, T = W.X, W.s, W.T; N = len(X); cut = torch.zeros(N, dtype=torch.bool, device=X.device)
+    for i in range(0, N - s, 4096):
+        j = min(i + 4096, N - s); a = X[i:j].float(); b = X[i + s:j + s].float()
+        cut[i:j] = ((a.mean((1, 2, 3)) - b.mean((1, 2, 3))).abs() >= thr_mean) | ((a - b).abs().mean((1, 2, 3)) >= thr_abs)
+    span = s * (T - 1); c = torch.cumsum(torch.cat([torch.zeros(1, device=X.device), cut.float()]), 0)
+    v = torch.zeros(N, dtype=torch.bool, device=X.device); idx = torch.arange(0, N - span, device=X.device)
+    v[idx] = (c[idx + span] - c[idx]) == 0
+    if W.valid is not None: v &= W.valid
+    W.valid = v; W.vidx = {k: torch.nonzero(v[lo:hi]).flatten() + lo for k, (lo, hi) in W.ranges.items()}
+    return float(cut[:N - s].float().mean()), {k: (len(W.vidx[k]), hi - lo) for k, (lo, hi) in W.ranges.items()}
+
+
 class Windows:
-    """Contiguous temporal split; windows never cross a split boundary."""
+    """Windows stay inside each range. Explicit holdouts use a diagnostic slice of the fitting pool."""
     def __init__(self, X, game, T):
+        N = len(X)
+        a, b, train_end = split_boundaries(game, N)
         self.X, self.T, self.s = X, T, GAMES[game]["stride"]
-        N = len(X); a, b = int(SPLIT[0] * N), int((SPLIT[0] + SPLIT[1]) * N)
         span = self.s * (T - 1)
-        self.ranges = {"train": (0, a - span), "val": (a, b - span), "test": (b, N - span)}
+        self.ranges = {"train": (0, train_end - span), "val": (a, b - span), "test": (b, N - span)}
         self.valid = None
-        ep = f"{ROOT}/data/{game}_epid.npy"
-        if os.path.exists(ep):   # episodic data (CoinRun): a window must not cross an episode boundary
-            E = torch.from_numpy(np.load(ep)[GAMES[game]["skip"]:][:N]).to(X.device)
+        ep = episode_ids(game, N)
+        if ep is not None:   # a window must not cross an episode boundary
+            E = torch.from_numpy(ep).to(X.device)
             v = torch.zeros(N, dtype=torch.bool, device=X.device); v[:N - span] = E[:N - span] == E[span:]
             self.valid = v; self.vidx = {k: torch.nonzero(v[lo:hi]).flatten() + lo for k, (lo, hi) in self.ranges.items()}
 

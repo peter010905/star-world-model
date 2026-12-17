@@ -1,0 +1,967 @@
+\documentclass{article}
+\PassOptionsToPackage{numbers,sort&compress}{natbib}
+\usepackage[preprint]{neurips_2024}
+\usepackage{kotex}
+\setmainfont{texgyretermes}[Path=./,Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmainhangulfont{NanumMyeongjo}[BoldFont=NanumMyeongjoBold]
+\usepackage{amsmath,amssymb,booktabs,graphicx,multirow,xcolor,tikz,float,pifont,placeins}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalize,nameinlink]{cleveref}
+\crefname{section}{절}{절}
+\crefalias{subsection}{section}
+\crefalias{subsubsection}{section}
+\crefname{table}{Table}{Table}
+\crefname{figure}{Fig.}{Fig.}
+\def\crefpairconjunction{, }
+\def\crefmiddleconjunction{, }
+\def\creflastconjunction{, }
+\def\crefrangeconjunction{--}
+\def\crefpairgroupconjunction{, }
+\def\crefmiddlegroupconjunction{, }
+\def\creflastgroupconjunction{, }
+% 절 번호를 나열할 때는 마지막 번호 뒤에만 '절'을 붙인다.
+\crefformat{section}{#2#1#3절}
+\crefmultiformat{section}{#2#1#3}{, #2#1#3절}{, #2#1#3}{, #2#1#3절}
+\crefrangeformat{section}{#3#1#4--#5#2#6절}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds,shapes.geometric}
+\definecolor{ours}{HTML}{0F8B8D}\definecolor{off}{HTML}{D9822B}\definecolor{ink}{HTML}{22313F}\definecolor{mem}{HTML}{6A4C93}\definecolor{warn}{HTML}{C0392B}
+\newcommand{\STARA}{\textsc{star}-A}\newcommand{\STARD}{\textsc{star}-D}\newcommand{\STAR}{\textsc{star}}\newcommand{\STARM}{\textsc{star}-M}
+\newcommand{\STARDv}{\textsc{star}-D v2}\newcommand{\STARDiii}{\textsc{star}-D v3}
+\newcommand{\figdir}{figs}
+\input{auto/numbers.tex}
+\input{auto/numbers_ci.tex}
+\input{auto/numbers_v7.tex}
+\input{auto/numbers_v8.tex}
+\input{auto/numbers_p2_v8.tex}
+\linespread{1.05}
+\makeatletter
+\def\@noticestring{국민대학교 소프트웨어융합대학 메타버스컴퓨팅 기말고사 대체 프로젝트}
+\newcommand{\captionof}[1]{\def\@captype{#1}\caption}
+\makeatother
+
+\newcommand{\ytlink}{https://youtu.be/W-ab5NqwcD8}
+\title{움직임이 곧 행동이다:\\라벨 없는 게임 영상으로 배우는 실시간 월드 모델 \STAR{}}
+\author{황규태 (20222139) \\ 국민대학교 소프트웨어융합대학 메타버스컴퓨팅 기말고사 대체 프로젝트 \\ 주제 분류: World Models \\ 코드: \url{https://github.com/peter010905/star-world-model} \\ {\small (\texttt{github.com/AlmondGod/tinyworlds} 기반)} \\ \textbf{구동 시연 영상(YouTube): \url{\ytlink}}}
+
+\begin{document}
+\maketitle
+
+% ---------------- page-1 teaser ----------------
+\vspace{-2.4em}
+\begin{center}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize]
+\node[anchor=north west, inner sep=0] (g) at (0,0) {\includegraphics[width=9.0cm]{\figdir/v8_teaser_tw_vs_v3.png}};
+\foreach \n [count=\i from 0] in {CoinRun,Climber,Zelda,Ninja,Jumper,PicoDoom,Sonic,Pole Pos.,Pong}{\node[anchor=south, inner sep=1pt] at ({(\i+0.5)*9.0/9},0.02) {\n};}
+\foreach \n [count=\i from 0] in {문맥 $t{=}0$,정답 $t{=}16$,\textcolor{off!85!black}{TinyWorlds}\\\textcolor{off!85!black}{(2.1 FPS)},\textbf{\STARDiii{}}\\ \textbf{(Ours)}}{\node[anchor=east, align=right, inner sep=2pt] at (0,{-(\i+0.5)*3.98/4}) {\n};}
+\draw[ours, line width=0.9pt] (-0.03,{-3*3.98/4+0.02}) rectangle (9.03,-4.01);
+\node[anchor=north west, inner sep=0] (m) at (9.50,0) {\includegraphics[height=3.98cm]{\figdir/v7_teaser_starm.png}};
+\node[anchor=south, inner sep=1pt] at (10.16,0.02) {\STARM{} 루프};
+\foreach \n [count=\i from 0] in {출발,기억 없음\\복귀 $t{=}32$,\textbf{\STARM{}}\\복귀 $t{=}32$}{\node[anchor=west, align=left, inner sep=2pt] at (10.82,{-(\i+0.5)*3.98/3}) {\n};}
+\begin{scope}[shift={(12.35,0)}]
+\node[anchor=south west, inner sep=1pt] at (0,0.02) {생성 속도 (FPS, V100, 배치 1)};
+\foreach \lab/\v/\c/\y in {TinyWorlds/2.1/off/0.42, EDM 6-step/8.2/gray/1.18, \textbf{\STARDiii{} (4-step)}/12.3/ours!80!black/1.94, \textbf{\STARDiii{} (2-step)}/24.7/ours/2.70, \STARM{} 렌더러 (1-step)/40.4/mem/3.46}{
+  \node[anchor=south west, inner sep=1pt] at (0,{-\y+0.03}) {\lab};
+  \fill[\c] (0,{-\y-0.04}) rectangle ({\v*3.1/42.0},{-\y-0.31});
+  \node[anchor=west, inner sep=2pt] at ({\v*3.1/42.0},{-\y-0.17}) {\textbf{\v}};}
+\end{scope}
+\end{tikzpicture}}
+\vspace{-0.5em}
+\captionof{figure}{\textbf{TinyWorlds와 \STAR{} 비교 (9개 게임, 학습에 쓰지 않은 test 장면).} 왼쪽은 같은 입력에서 16스텝 뒤의 화면이다. TinyWorlds는 대부분의 게임에서 지형이 무너지지만 \textbf{\STARDiii{}의 4-step 출력}은 구조를 유지한다. 가운데는 \STARM{}이 왕복 후 복원한 출발 지형이다. 오른쪽은 생성 속도다. 같은 \STARDiii{} 체크포인트에서 2-step은 24.7 FPS(TinyWorlds의 11.8배), 4-step은 12.3 FPS(5.9배)다.}
+\label{fig:teaser}
+\end{center}
+\vspace{-1.2em}
+
+\begin{abstract}
+\vspace{-0.4em}
+과제의 추천 출발점인 TinyWorlds는 행동 라벨 없이 게임 영상만으로 ``조종 가능한 세계''를 배우는 공개 월드 모델이다. 그러나 9개 게임에서 직접 돌려 보면 \textbf{생성 화면이 16스텝 안에 무너지고, 방향키에 거의 반응하지 않으며, 2.1 FPS로 느리다.}
+본 프로젝트는 이 실패의 원인을 실험으로 규명했다. 원인은 모델 크기가 아니라 \textbf{(1) 학습과 추론의 마스킹 방식 불일치, (2) 실제 움직임과 무관한 잠재 행동, (3) 장면 전환이 섞인 학습 데이터}였다.
+이를 고치기 위해 세 모듈로 된 월드 모델 \STAR{}를 만들었다. \STARA{}는 화면 움직임을 9방향 행동 코드로 고정하고, \STARDiii{}는 토큰과 마스킹 없이 픽셀 프레임을 2--4단계 만에 생성하며, \STARM{}은 지나온 지형을 기억한다.
+TinyWorlds와 같은 test 장면(게임당 64개, P2)에서 \STARDiii{} \textbf{4-step(12.3 FPS, TinyWorlds의 5.9배)}은 9개 게임의 4개 지표 모두에서 앞섰다. 평균 PSNR은 \PiiTwPs{}$\to$\PiiViiiPs{} dB, 독립 VGG16-LPIPS는 \PiiTwVg{}$\to$\PiiViiiVg{}로 개선됐다.
+같은 체크포인트를 \textbf{2-step}으로 실행하면 \textbf{24.7 FPS(11.8배)}로 실시간 조작할 수 있다. P1에서 두 설정의 화질은 대등했다.
+개발 중에는 1-step 고속 모델이 학습에 쓴 화질 지표만 좋아지고 실제 화질은 나빠지는 ``지표 해킹(metric hacking)''을 독립 지표로 적발해, 지각 손실을 쓰지 않는 최종 설계로 해결했다.
+\end{abstract}
+
+% =====================================================================
+\section{서론 (Introduction)}
+\label{sec:intro}
+\paragraph{연구 동기 및 배경.}
+메타버스는 사용자의 입력에 즉시 반응하는 가상 세계를 요구하지만, 그런 공간을 만드는 데는 큰 비용이 든다. 수업에서 다룬 NeRF~\cite{mildenhall2020nerf}와 3D Gaussian Splatting~\cite{kerbl20233dgs}은 실공간의 \emph{정적인 외형}을 사실적으로 재구성하지만, ``오른쪽 키를 누르면 세계가 어떻게 바뀌는가''라는 \emph{동역학}은 여전히 게임 엔진과 사람이 짠 규칙에 의존한다. 월드 모델은 이 상태 변화를 영상에서 직접 배워 신경망 자체가 상호작용 환경이 되게 한다~\cite{parkerholder2024genie2,valevski2024gamengen}. 특히 \textbf{행동 라벨 없이} 배울 수 있다면 인터넷의 수많은 게임 플레이 영상이 그대로 메타버스 공간의 재료가 된다.
+
+상호작용 월드 모델이 메타버스에서 쓰이려면 세 요건을 갖춰야 한다. \textbf{(i) 조종성}: 누른 방향대로 화면이 움직여야 한다. \textbf{(ii) 실시간 고화질}: 대화형 속도에서 장면이 무너지지 않아야 한다. \textbf{(iii) 장기 기억}: 왔던 길로 돌아가면 같은 지형이 보여야 한다. 본 프로젝트는 과제 안내의 추천 출발점인 TinyWorlds~\cite{tinyworlds}를 실행해 보는 것에서 시작했고, 공개 모델의 생성 화면이 몇 프레임 만에 무너지는 것을 확인한 뒤(\cref{fig:teaser}) 그 원인을 밝히고 해결하는 연구로 확장했다.
+
+\paragraph{문제 정의 (Problem Statement).}
+목표는 행동 라벨이 없는 게임 영상 $\{x_t\}$만으로 잠재 행동 $a_t$를 찾고 상태 전이 $p(x_{t+1}\mid x_{\le t}, a_t)$를 학습해, \textbf{사용자가 고른 행동에 따라 다음 화면을 실시간으로 생성하는 것}이다. 본 프로젝트가 풀어야 했던 문제는 다음 \textbf{이중 병목}이다.
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{병목 1: TinyWorlds의 구조적 붕괴.} 공개 구현은 세 요건을 모두 만족하지 못한다. 실험으로 밝힌 원인은 세 가지다(\cref{sec:diag}). \textbf{F5}: 학습 때와 추론 때 가리는(mask) 토큰이 달라, 다음 프레임 예측 정확도가 4.8\%로 ``직전 프레임 복사''(35.8\%)보다 낮다. \textbf{F7}: 잠재 행동 코드가 실제 화면 이동과 거의 무관하다(NMI .037). \textbf{컷 오염}: 학습 구간의 5.0--6.5\%에 장면 전환이 섞여 있다.
+\item \textbf{병목 2: 1-step 가속 시의 지표 해킹.} 실시간 속도를 위해 1단계 생성 모델에 AlexNet 기반 지각 손실(LPIPS)을 더하면, 모델이 \emph{학습에 쓴 지표만} 좋아지고 학습에 쓰지 않은 독립 지표에서는 오히려 나빠진다(\cref{sec:audit_hack}). 즉 ``빠르면서 정직하게 고화질''인 상태 전이 모델 자체가 두 번째 문제다.
+\end{itemize}
+
+\paragraph{프로젝트 주요 기여 (Contributions).}
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{이중 진단.} 공개 체크포인트 18개 감사와 공식 레시피 재학습으로 TinyWorlds 붕괴 원인(F5·F7·컷 오염)을 수치로 규명하고, 1-step 고속 모델의 지표 해킹과 노이즈 누출을 학습에 쓰지 않은 독립 지표(VGG16-LPIPS, 평탄 배경 잡음 \texttt{FlatGrain})로 적발했다(\cref{sec:diag,sec:audit_hack}).
+\item \textbf{\STARA{} + \STARDiii{}.} 국소 상관과 반대칭 구조로 움직임에 고정된 9방향 행동 공간(\STARA{})을 만들고, 지각 손실 0\%의 $x_1$-예측 Rectified Flow(\STARDiii{})로 하나의 모델에서 2-step 24.7 FPS / 4-step 12.3 FPS를 낸다. TinyWorlds와 같은 P2 test 장면에서 4-step으로 \textbf{9개 게임 4개 지표 모두 앞선다}(\cref{sec:stara,sec:stard,sec:p2}).
+\item \textbf{\STARM{} + 실시간 웹 구동 콘솔.} 학습 없는 영구 타일 캔버스로 되돌아온 지형을 복원하고(CoinRun 루프($k{=}16$) 배경 PSNR +13.9 dB), 9개 게임을 지원하는 웹 콘솔과 6개 게임의 조작 시연 영상을 공개했다(\cref{sec:starm_method,sec:system,sec:qual}).
+\end{itemize}
+
+% =====================================================================
+\section{관련 연구 (Related Work)}
+\label{sec:related}\label{sec:bg}
+\paragraph{선행 연구 조사.}
+\textit{행동 라벨이 있는 월드 모델}로, World Models~\cite{ha2018world}는 VAE 잠재 공간과 순환 신경망으로 환경을 압축·상상하는 틀을 제시했고, RSSM~\cite{hafner2019planet}과 DreamerV3~\cite{hafner2023dreamerv3}는 잠재 상태 전이를 학습해 상상 속에서 정책을 배운다. IRIS~\cite{micheli2023iris}는 이산 토큰 위 Transformer로, DIAMOND~\cite{alonso2024diamond}는 픽셀 공간 EDM 확산으로 게임을 모델링했으며, GameNGen~\cite{valevski2024gamengen}과 Oasis~\cite{decart2024oasis}는 확산 모델이 실시간 게임 엔진을 대신할 수 있음을 보였다. 그러나 모두 실제 행동 라벨이 필요하다.
+\textit{행동 라벨 없는 월드 모델}로, Genie~\cite{bruce2024genie}와 Genie 2~\cite{parkerholder2024genie2}는 두 프레임에서 잠재 행동을 추출하는 LAM(Latent Action Model)으로 인터넷 영상에서 조종 가능한 환경을 학습한다. TinyWorlds~\cite{tinyworlds}는 이를 축소한 공개 구현으로, 토크나이저·LAM·MaskGIT~\cite{chang2022maskgit} dynamics의 파라미터 수는 게임별 코드북 크기에 따라 약 1.5--2.9M이다. LAPA~\cite{ye2025lapa}와 ILPO~\cite{edwards2019ilpo}는 잠재 행동을 정책 학습에, GenieRedux~\cite{kazemi2024genieredux}는 CoinRun 재현에 썼고, AdaWorld~\cite{gao2025adaworld}와 Olaf-World~\cite{jiang2026olafworld}는 대규모 사전학습이나 외부 인코더로 잠재 행동을 정렬한다.
+\textit{픽셀 확산과 Rectified Flow}로, EDM~\cite{karras2022edm} 등 확산 모델~\cite{ho2020ddpm,song2021score}은 고화질이지만 여러 단계가 필요하다. Rectified Flow~\cite{liu2023rectified}는 직선 경로로 적은 단계 생성을 가능하게 하고, SD3~\cite{esser2024sd3}는 Logit-Normal 시간 표집의 효과를 보였으며, Shortcut model~\cite{frans2025shortcut}은 1단계 생성을 목표로 한다.
+
+\paragraph{기존 연구와의 차별점.}
+\cref{tab:related}는 가장 가까운 방법들과 본 연구를 다섯 축으로 비교한다. 본 연구는 TinyWorlds처럼 행동 라벨 없이 학습하지만, (1) 재구성만으로 학습하는 LAM 대신 외부 인코더 없이 국소 상관(FlowNet~\cite{dosovitskiy2015flownet}, RAFT~\cite{teed2020raft})과 반대칭 구조로 행동을 \emph{움직임에 고정}하고, (2) 마스킹 불일치가 생기는 토큰 공간 대신 픽셀 공간 직선 경로 생성으로 2--4단계 실시간 생성을 하며, (3) 지각 손실을 쓰지 않아 해당 손실을 통한 지표 해킹 경로를 없앴고, (4) 문맥 창 밖을 잊는 기존 모델과 달리 명시적 영구 기억을 둔다.
+
+\begin{table}[t]
+\centering\small
+\caption{\textbf{기존 방법과 본 연구의 요약 비교.} FPS는 본 연구의 V100(배치 1, $64{\times}64$) 측정값이다(\cref{tab:speed}). DIAMOND는 본 연구에서 직접 측정하지 않았으며, 같은 U-Net으로 재현한 EDM 6-step(\STARD{}, v1)은 8.2 FPS다. ``기억''은 문맥 창 밖으로 나간 장면을 복원하는 명시적 장치 유무다.}
+\label{tab:related}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l c l l c c}
+\toprule
+방법 & 행동 라벨 & 표현 공간 (상태 전이) & 지각 손실 (지표 해킹 위험) & 추론 속도 (FPS) & 영구 기억 \\
+\midrule
+TinyWorlds~\cite{tinyworlds} (Genie형) & 불필요 & 이산 토큰 + MaskGIT 10회 & 없음 (토큰 분류) & 2.1 & -- \\
+DIAMOND~\cite{alonso2024diamond} & \textbf{필요} & 픽셀 EDM 확산 (다단계) & 없음 & -- (v1 재현 8.2) & -- \\
+\STARDv{} (Shortcut + LPIPS) & 불필요 & 픽셀 1-step shortcut & \textcolor{warn}{AlexNet LPIPS (해킹 발생)} & 48.3 & -- \\
+\textbf{\STAR{} (Ours)} & \textbf{불필요} & \textbf{픽셀 $x_1$-Rectified Flow (2--4단계)} & \textbf{0\% (지각 손실 해킹 경로 없음)} & \textbf{24.7 / 12.3} & \textbf{영구 타일 캔버스} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% =====================================================================
+\FloatBarrier
+\section{방법론 (Methodology)}
+\label{sec:method}
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=2mm]},
+  blk/.style={draw=ink, rounded corners=3pt, align=center, line width=0.5pt, inner sep=4pt},
+  img/.style={inner sep=0pt, draw=ink!60, line width=0.4pt},
+  lab/.style={font=\scriptsize, text=ink!80, align=center}]
+% inputs
+\foreach \k/\f in {0/gt0,1/gt1,2/gt2,3/gt3}{\node[img] (c\k) at (0.3*\k,-0.12*\k) {\includegraphics[width=9mm]{figs/parts/\f.png}};}
+\node[lab] at (0.45,-1.18) {문맥 $x_{t-3:t}$};
+% STAR-A
+\node[blk, fill=ours!10, minimum width=31mm, minimum height=22mm] (A) at (3.65,0) {\textbf{\STARA{}}\, (행동)\\[2pt]{\scriptsize 국소 상관 + 반대칭 인코더}\\{\scriptsize $\{-1,0,1\}^2$ FSQ $\Rightarrow$ 정지+8방향}\\{\scriptsize 라벨 0\%, 6k step}};
+% Top branch: Main 9-game STAR-D v3
+\node[blk, fill=ours!18, draw=ours!80!black, line width=0.8pt, minimum width=62mm, minimum height=17mm] (D3) at (12.15,1.10) {\textbf{주 경로 (9개 게임): \STARDiii{}}\\[2pt]{\scriptsize $x_1$-예측 Rectified Flow (19.7M) · RF MMSE $c_{\text{skip}}/c_{\text{out}}$ · \textbf{LPIPS 손실 0\%}}\\{\scriptsize 단일 체크포인트: 2-step \textbf{24.7 FPS} / 4-step \textbf{12.3 FPS} · 컷 제거}};
+% Bottom branch: STAR-M + Layout+Shortcut (4 Procgen)
+\node[blk, fill=mem!10, draw=mem!80!black, minimum width=34mm, minimum height=17mm] (M) at (9.80,-1.15) {\textbf{\STARM{}}\, (맵 \& 기억)\\[2pt]{\scriptsize 16$\times$16 타일 플래너 (1.94M)}\\{\scriptsize + 영구 타일 캔버스 ($\hat p_{t+1}{=}\hat p_t{+}D[a_t]$)}};
+\node[blk, fill=mem!16, draw=mem!80!black, minimum width=30mm, minimum height=17mm] (DM) at (14.60,-1.15) {\textbf{Layout+Shortcut}\\[2pt]{\scriptsize 타일맵 조건 1-step 렌더러}\\{\scriptsize 40.4 FPS (4개 Procgen)}};
+% Output
+\node[img] (out) at (18.10,0) {\includegraphics[width=9mm]{figs/parts/pred5.png}};
+\node[lab, below=2pt of out] {$\hat x_{t+1}$};
+% Arrows
+\draw[->, line width=0.7pt] (c3.east) ++(0.05,0.1) -- (A.west);
+\draw[->, line width=0.8pt, ours!85!black, rounded corners=3pt] (A.east) -- ++(0.55,0) |- node[pos=0.76, above, lab, text=ours!85!black]{코드 $a_t$ (주 경로)} (D3.west);
+\draw[->, line width=0.7pt, mem!85!black, rounded corners=3pt] (A.east) -- ++(0.55,0) |- node[pos=0.70, below, xshift=-4pt, lab, text=mem!85!black]{코드 $a_t$ (맵·기억)} (M.west);
+\draw[->, line width=0.7pt, mem!85!black] (M.east) -- node[above, lab]{$\hat m_{t+1}$} (DM.west);
+\draw[->, line width=0.8pt, ours!85!black, rounded corners=3pt] (D3.east) -| (out.north);
+\draw[->, line width=0.7pt, mem!85!black, rounded corners=3pt] (DM.east) -| (out.south);
+\draw[->, dashed, ink!70, line width=0.6pt, rounded corners=4pt] (out.east) -- ++(0.35,0) -- ++(0,2.35) -| node[pos=0.25, above, lab]{자기회귀: 생성 프레임 $\hat x_{t+1}$을 다음 문맥으로 투입} (c0.north);
+\end{tikzpicture}}
+\caption{\textbf{\STAR{}의 실제 두 배포 경로.} \STARA{}는 두 프레임의 국소 상관에서 9개 행동 코드를 추출한다(\cref{sec:stara}). \textbf{위쪽 주 경로(9개 게임 전체, \cref{tab:v8})}는 \STARA{}$\to$\STARDiii{}(LPIPS 0\%의 $x_1$-예측 Rectified Flow)로 직접 렌더링한다. \textbf{아래쪽 맵·기억 경로(Procgen 4개 게임, \cref{sec:starm})}는 \STARM{} 타일 플래너와 영구 타일 캔버스로 먼저 $\hat m_{t+1}$을 예측·복원한 뒤 별도 학습된 1-step Layout+Shortcut 렌더러(40.4 FPS)로 그린다. 두 경로를 도식과 실험에서 엄격히 구분한다.}
+\label{fig:arch}\label{fig:method}
+\end{figure}
+\paragraph{시스템 전체 파이프라인 (Overview).} \cref{fig:arch}는 데이터 입력부터 화면 출력까지의 전체 구조다. 시스템은 다섯 단계로 동작한다.
+\begin{enumerate}\setlength\itemsep{1pt}
+\item \textbf{입력·전처리.} 행동 라벨이 없는 9개 게임 영상(\cref{tab:data})을 $64{\times}64$ RGB로 맞추고, 장면 컷이 걸친 학습 구간을 제거한다.
+\item \textbf{잠재 행동 추출 (\STARA{}).} 학습 때는 연속 두 프레임에서 9개 행동 코드 $a_t\in\{-1,0,1\}^2$를 뽑는다. 플레이 때는 사용자의 방향키가 곧 코드가 된다.
+\item \textbf{상태 전이 (\STARDiii{}).} 세계의 상태를 최근 4프레임과 행동 이력 $s_t=(x_{t-3:t}, a_{t-3:t-1})$로 정의하고, 다음 프레임 $x_{t+1}\sim p_\theta(\cdot\mid s_t, a_t)$를 생성한다.
+\item \textbf{자기회귀 출력·렌더링.} 생성한 프레임을 다시 입력으로 넣어 다음 프레임을 만들고, 웹 콘솔이 $512{\times}512$로 확대해 실시간으로 보여 준다(\cref{sec:system}).
+\item \textbf{맵·기억 경로 (\STARM{}, Procgen 4개 게임).} 화면을 16종 타일의 지도로 요약해 예측·기록하고, 다시 방문하면 기록된 지도를 불러와 별도의 1-step 렌더러로 그린다.
+\end{enumerate}
+\paragraph{잠재 공간 활용 방식.} 본 시스템은 두 가지 잠재 공간을 쓴다. \textbf{행동 잠재 공간}은 \STARA{}의 $3{\times}3$ 격자로, 두 축이 화면 이동 방향($dx,dy$)에 대응하므로 사람이 읽고 조작할 수 있다(가운데 코드 4가 정지). \textbf{지도 잠재 공간}은 \STARM{}의 16종 타일 지도로, 화면 밖으로 나간 지형을 픽셀이 아닌 기호로 저장한다. 프레임 자체는 압축 손실을 피하려고 픽셀 공간에서 직접 생성한다.
+
+\subsection{문제 진단: TinyWorlds는 왜 무너지는가}
+\label{sec:diag}
+공개 체크포인트 18개(dynamics 7, LAM 5, 토크나이저 6)를 그대로 평가하자, dynamics 7개 중 6개가 ``직전 프레임을 그대로 복사''하는 것보다 다음 토큰을 못 맞혔다(부록 \cref{tab:audit}). 배포 파일의 결함(F1--F4, 부록 \ref{app:audit})을 고치고 공식 레시피로 처음부터 재학습해도 다음 세 문제가 남았다.
+\begin{table}[t]
+\centering\small
+\begin{minipage}[t]{0.49\linewidth}\centering
+\caption{\textbf{F5: 마스킹만 바꾼 Sonic dynamics.} 같은 토크나이저·LAM·구조. ``복사 가능''은 정답이 직전 토큰과 같은 위치의 정확도.}
+\label{tab:f5}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcc}
+\toprule
+ & 정확도 & 복사 가능 \\
+\midrule
+직전 토큰 복사 & .358 & 1 \\
+공식 마스킹 (6k step) & .048 & .118 \\
+추론 정합 마스킹 (1k step) & \textbf{.361} & \textbf{.891} \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}\centering
+\caption{\textbf{F7: 잠재 행동이 무엇을 담는가} (CoinRun test 레벨). 버튼은 학습에 쓰지 않은 숨은 정답이다.}
+\label{tab:f7}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcc}
+\toprule
+ & 공식 LAM & \STARA{} \\
+\midrule
+광류 방향 NMI & .037 & \textbf{.344} \\
+숨은 버튼 NMI & .089 & \textbf{.169} \\
+6-way 버튼 정확도 & 39.0\% & \textbf{47.9\%} \\
+최다 코드 점유율 & 57\% & -- \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+\paragraph{F5. 학습과 추론의 마스킹 불일치.} TinyWorlds dynamics는 학습 때 과거 프레임 토큰까지 50--100\% 가리지만, 추론 때는 미래 프레임만 가린다. 학습 때 풀던 문제와 실제로 풀어야 할 문제가 다른 것이다. 그 결과 Sonic에서 학습 정확도가 4.8\%로 ``복사''(35.8\%)의 7분의 1에 그쳤고, 마스킹만 추론과 맞추자 1k step 만에 36.1\%로 복사를 넘었다(\cref{tab:f5}).
+\paragraph{F7. 잠재 행동이 움직임을 담지 않는다.} CoinRun에서 TinyWorlds LAM 코드와 실제 화면 이동 방향(광류~\cite{farneback2003})의 일치도(NMI)는 .037로 거의 0이었고, 57\%가 한 코드에 쏠렸다(\cref{tab:f7}). LAM은 ``다음 프레임을 잘 복원하는 정보''를 배울 뿐 그것이 움직임이라는 보장이 없어, 사용자가 코드를 바꿔도 화면이 그 방향으로 움직이지 않는다.
+\paragraph{컷 오염과 토큰의 한계.} TinyWorlds 학습 영상의 연속 구간 중 5.0--6.5\%(Zelda, Sonic, PicoDoom)가 장면 전환을 포함해, 모델이 ``갑자기 다른 장면으로 튀는 것''을 배운다. 또한 F5·F7을 모두 고친 토큰 모델도 Sonic에서 복사보다 나빴다. $4{\times}4$ 패치 토큰이 작은 이동을 표현하지 못하기 때문이다. 따라서 \STAR{}는 (a) 움직임에 고정된 행동, (b) 토큰과 마스킹이 없는 픽셀 공간 생성, (c) 장면 컷을 제거한 학습을 원칙으로 삼는다.
+또한 파라미터를 5.5M으로 줄인 \STAR{}-small(32ch)도 CoinRun P2에서 TinyWorlds를 크게 앞서(PSNR 16.49 대 9.09 dB, \cref{tab:speed}), TinyWorlds의 붕괴가 모델 크기 부족 탓이 아님을 뒷받침한다.
+
+\subsection{\STARA{}: 움직임 중심 잠재 행동}
+\label{sec:stara}
+\STARA{}는 두 프레임 $(x_t,x_{t+1})$을 같은 CNN으로 특징 격자 $f_t,f_{t+1}$($8{\times}8$)로 바꾼 뒤, 위치마다 주변 $5{\times}5$ 칸과의 \textbf{국소 상관} $\langle f_t(p), f_{t+1}(p+\delta)\rangle$을 계산한다. 이 상관은 ``어느 쪽으로 얼마나 움직였는가''를 직접 나타낸다. 핵심은 \textbf{반대칭 인코더}다.
+\begin{equation}
+g(x_t,x_{t+1})=-g(x_{t+1},x_t).
+\end{equation}
+시간을 뒤집으면 행동이 반대가 되고, 같은 두 프레임은 정확히 0(정지)이 된다. 출력을 $\{-1,0,1\}^2$로 양자화(FSQ)하면 정지+8방향의 9개 코드가 된다. 손실은 움직인 화소에 가중한 재구성, 좌우 반전 등변성, 코드 붕괴를 막는 VICReg~\cite{bardes2022vicreg}이다(부록 \ref{app:hparams}). 그 결과 행동-움직임 일치도가 TinyWorlds .037에서 .344로 올랐다(\cref{tab:f7}).
+
+\subsection{\STARDiii{}: 지표 해킹 감사와 LPIPS 0\% Rectified Flow}
+\label{sec:stard}\label{sec:audit_hack}
+상태 전이 모델은 최근 4프레임과 \STARA{} 코드를 조건으로 다음 프레임을 생성하는 U-Net(19.7M, 행동은 AdaGN/FiLM~\cite{perez2018film}으로 주입)이다. 최종 설계에 이르기까지 세 단계를 거쳤다.
+\paragraph{v1: EDM 6-step의 한계.} 토큰과 마스킹을 없앤 픽셀 확산 모델(EDM~\cite{karras2022edm})로 F5를 해결했다. 그러나 곡선형 샘플링 경로의 이산화 오차 때문에 어두운 던전·복도 구간이 포함된 게임의 밝기가 크게 표류했고(test에서 Zelda $+34.5$, PicoDoom $+60.5$/255), 속도도 8.2 FPS에 머물렀다.
+\paragraph{v2: 1-step 모델의 Goodhart 감사.} 속도를 높이려고 1단계 생성(Shortcut~\cite{frans2025shortcut})에 AlexNet LPIPS 손실(가중 0.1)을 더한 \STARDv{}를 만들었다(48.3 FPS). 학습에 쓴 AlexNet 지표로는 v1을 9/9 게임에서 이겼다. 그러나 생성 영상을 직접 보고 \textbf{학습에 쓰지 않은 지표}(VGG16 LPIPS~\cite{zhang2018lpips}, 평탄 배경의 잡음량 \texttt{FlatGrain})로 다시 재자 결과가 뒤집혔다. 독립 VGG16에서는 v1에게 \textbf{6/9 게임에서 졌고} 9게임 평균은 ``복사''보다도 나빴다. 모델이 실제 화질 대신 학습에 쓴 지표를 최적화한 것이다(Goodhart 법칙). 또한 초기 노이즈가 출력으로 새어 나와 하늘·벽 같은 평탄한 배경에 자글거리는 잡음이 남았다.
+\paragraph{v3 (최종): 정직한 Rectified Flow.} 같은 U-Net과 학습량에서 \emph{생성 방식만} 바꿔 두 원인을 동시에 없앴다.
+\begin{enumerate}\setlength\itemsep{1pt}
+\item \textbf{정확한 MMSE $x_1$-사전조건화.} 노이즈 $z_0$와 정답 $x_1$을 직선으로 잇는 Rectified Flow~\cite{liu2023rectified} 경로 $x_t=(1-t)z_0+t x_1$에서, 모델이 정답 프레임을 직접 예측하도록 출력을 조정한다($\sigma_d{=}0.5$).
+\begin{equation}
+\begin{aligned}
+D_\theta(x_t,t)&=c_{\text{skip}}(t)\,x_t+c_{\text{out}}(t)\,F_\theta\big(c_{\text{in}}(t)\,x_t,\;t\big),\\
+c_{\text{skip}}(t)&=\frac{t\sigma_d^2}{D(t)},\quad
+c_{\text{out}}(t)=\frac{(1-t)\sigma_d}{\sqrt{D(t)}},\quad
+c_{\text{in}}(t)=\frac{1}{\sqrt{D(t)}},\\ D(t)&=(1-t)^2+t^2\sigma_d^2 .
+\end{aligned}
+\end{equation}
+$t{=}0$에서 $c_{\text{skip}}(0){=}0$이므로 \textbf{초기 노이즈가 출력으로 새어 나갈 경로가 수식상 없다.} 이것이 v2의 배경 잡음을 없앤다.
+\item \textbf{특이점 없는 순수 L2 속도 손실.} 속도 오차 $(D_\theta-x_1)/(1-t)$에서 $(1-t)$를 해석적으로 약분해 $t\to1$에서도 발산하지 않는 순수 L2 손실만 쓴다. 시간 $t$는 90\%를 Logit-Normal~\cite{esser2024sd3}, 10\%를 균등분포에서 뽑는다. \textbf{지각 손실(LPIPS)을 쓰지 않으므로 v2에서 관찰한 지표 해킹 경로가 없다.}
+\item \textbf{단일 모델 2-step/4-step 전환.} 경로가 직선이라 같은 체크포인트에서 단계 수만 바꿔 \textbf{2-step(24.7 FPS, 실시간)}과 \textbf{4-step(12.3 FPS, 고화질)}을 고를 수 있다.
+\end{enumerate}
+
+\subsection{\STARM{}: 맵 논리 계획과 영구 기억}
+\label{sec:starm_method}
+\STARDiii{}는 최근 4프레임만 보므로 화면 밖으로 나간 지형을 잊는다. \STARM{}은 이를 보완하는 기억 경로다(Procgen 4개 게임).
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{$16{\times}16$ 타일 플래너.} 화면의 $4{\times}4$ 화소 패치를 K-means로 16종 타일로 묶어 $16{\times}16$ 타일 지도로 요약한다. 4층 Transformer(1.94M)가 과거 16장의 지도와 \STARA{} 코드로 다음 지도를 예측하고(CoinRun 검증 정확도 97.1\%, 복사 86.0\%), 지도를 조건으로 받는 1-step Layout+Shortcut 렌더러(40.4 FPS)가 화면을 그린다.
+\item \textbf{행동 코드 오도메트리 영구 타일 캔버스(학습 없음).} 학습 분할 광류로 구한 코드별 평균 이동 $D[c]$를 $\hat p_{t+1}=\hat p_t+D[c_t]$로 누적해 현재 위치를 추정하고, 처음 본 지형의 \emph{타일 ID만} $160{\times}224$ 칸 캔버스에 기록한다. 기록 이후 가장 멀리 간 거리 $E$와 현재 거리 $d$가 $E-d\ge\tau$($\tau{=}16$\,px, CoinRun 검증에서 고정)이면 기록된 지도를 불러온다.
+\item \textbf{순수 신경망 렌더링.} 캔버스에는 기호만 있고 픽셀은 복사하지 않는다. 화면은 항상 신경망 렌더러가 새로 그린다.
+\end{itemize}
+
+\subsection{실시간 인터랙티브 구동 시스템}
+\label{sec:system}
+시연에 쓴 웹 콘솔(\texttt{play\_v3.py})은 9개 게임의 \STARDiii{}를 단일 V100에 올리고, 브라우저에서 키를 누르는 동안 한 스텝씩 다음 프레임을 생성해 돌려준다(\cref{fig:algo}).
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{시작 장면.} 게임을 고르면 학습에 쓰지 않은 \emph{test 분할}에서 무작위 장면을 뽑아 4프레임 문맥으로 쓴다.
+\item \textbf{9방향 키보드 매핑.} 방향키(또는 WASD, 대각선 Q/E)를 $3{\times}3$ 방향 격자로 바꾸고, 게임마다 고정된 매핑 표로 \STARA{} 코드에 대응시킨다. \STARA{} 코드의 축 부호는 게임마다 다를 수 있어 표를 게임별로 둔다. CoinRun 기준으로 Ninja는 좌우가, Climber는 상하가 반대이며, Pong(패들 상하)과 Pole Position(조향)은 별도 배치를 쓴다. 키를 떼면 정지 코드가 들어간다.
+\item \textbf{속도 모드.} 같은 체크포인트에서 2-step(벤치마크 24.7 FPS)과 4-step(12.3 FPS)을 전환한다. 생성 프레임은 $512{\times}512$로 확대해 표시한다.
+\end{itemize}
+\begin{figure}[t]
+\centering\small
+\fbox{\begin{minipage}{0.95\linewidth}
+\textbf{실시간 추론 루프} (배치 1, \texttt{play\_v3.py})\\[2pt]
+\texttt{입력}: test 영상의 시작 문맥 $x_{0:3}$, \STARA{}로 추론한 이력 코드 $a_{0:2}$, 스텝 수 $K\in\{2,4\}$\\
+\texttt{반복} (사용자 키 입력마다):\\
+\hspace*{1.2em}1. 키 $\to$ 코드 $a_t$ (게임별 $3{\times}3$ 방향 격자, 키를 떼면 정지 코드)\\
+\hspace*{1.2em}2. $z\sim\mathcal N(0,I)$;\; $t_k = 1-(1-k/K)^{1.3}$, $k=0,\dots,K$\\
+\hspace*{1.2em}3. \texttt{for} $k=0..K{-}1$:\; $\hat x \leftarrow c_{\text{skip}}(t_k)z + c_{\text{out}}(t_k)F_\theta(c_{\text{in}}(t_k)z,\, t_k \mid x_{t-3:t}, a_{t-3:t})$\\
+\hspace*{6.2em}$z \leftarrow z + \tfrac{t_{k+1}-t_k}{1-t_k}(\hat x - z)$ \quad(마지막 $k$에서는 $\hat x$ 출력)\\
+\hspace*{1.2em}4. 출력 $\hat x_{t+1}=\hat x$ 표시;\; 문맥 창을 한 칸 밀어 $\hat x_{t+1}, a_t$ 추가
+\end{minipage}}
+\caption{\textbf{상태 전이 모델의 추론 의사코드.} 한 프레임당 U-Net을 $K$번만 호출하므로 TinyWorlds(MaskGIT 10회 + 토크나이저 복호)보다 빠르다.}
+\label{fig:algo}
+\end{figure}
+
+% =====================================================================
+\FloatBarrier
+\section{실험 및 결과 (Experiments \& Results)}
+\label{sec:exp}
+\subsection{실험 설정 (Experimental Setup)}
+\paragraph{데이터셋.} 9개 게임을 $64{\times}64$ RGB로 사용한다(\cref{tab:data}). Procgen~\cite{cobbe2020procgen} 4개는 직접 수집했고, 5개는 TinyWorlds 공개 데이터다. \textbf{행동 라벨(버튼)은 어떤 모델의 학습에도 쓰지 않았다.}
+\begin{table}[h]
+\centering\small
+\caption{\textbf{데이터셋.} 프레임 수는 원본 영상 기준. TinyWorlds 5개 게임은 시간순으로 학습 80\% / 검증 10\% / test 10\%로 나누고, Procgen은 학습 레벨과 다른 레벨의 에피소드를 test로 두며 그 직전 10\%를 검증으로 쓴다.}
+\label{tab:data}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l ccccccccc}
+\toprule
+ & CoinRun & Ninja & Jumper & Climber & Zelda & Sonic & PicoDoom & Pole Pos. & Pong \\
+\midrule
+출처 & \multicolumn{4}{c}{Procgen (직접 수집)} & \multicolumn{5}{c}{TinyWorlds 공개 데이터} \\
+프레임 수 & 200,000 & 120,000 & 120,000 & 110,000 & 72,410 & 41,242 & 59,785 & 5,385 & 108,034 \\
+특징 & 횡스크롤 & 고속 점프 & 탐색 & 수직 이동 & 탑뷰 8방향 & 고속 패럴랙스 & 1인칭 3D & 레이싱 & 공 물리 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\paragraph{구현 환경.} PyTorch, 타 사용자와 공유하는 Tesla V100-32GB 4장. \STARDiii{}는 게임당 V100 1장에서 30k step(약 1.55시간), \STARA{}는 6k step 학습했다. 속도는 배치 1, 단일 스트림 기준이다.
+\paragraph{공정성 원칙.} 모든 설계와 하이퍼파라미터는 검증 분할에서만 정했다. \STARDiii{}는 모든 게임에서 검증 분할을 학습에서 완전히 분리했다(\texttt{excl\_val=1}). \textbf{test 분할은 설계를 고정한 뒤 게임·방법마다 한 번만 평가했다(one-shot held-out test).}
+\paragraph{평가 프로토콜.} 표마다 설정이 다르므로 섞어 비교하지 않는다.
+\begin{itemize}\setlength\itemsep{0pt}
+\item \textbf{P2 (주 결과)}: TinyWorlds와 \emph{완전히 같은} test 장면 64개, 문맥 4프레임 뒤 16스텝 (\cref{tab:main}).
+\item \textbf{P1}: \STAR{} 단계별 비교, test 48장면, 32스텝 롤아웃 중 1--16스텝 지표 (\cref{tab:v8,tab:v8_ci}).
+\item \textbf{P3}: 맵 논리, CoinRun 검증 128장면, 24스텝 (\cref{tab:maplogic}).
+\item \textbf{P4}: \STARM{} 왕복 루프(오른쪽 16스텝 후 왼쪽 16스텝), test (\cref{tab:starm_games}).
+\end{itemize}
+P1--P3에서는 행동을 조건으로 쓰는 모델에 정답 프레임 쌍에서 추론한 잠재 행동을 입력한다(\cref{sec:limit}). P4에서는 고정 명령열(오른쪽 16스텝 뒤 왼쪽 16스텝)을 입력한다.
+\paragraph{지표.} PSNR$\uparrow$, SSIM$\uparrow$, AlexNet-LPIPS$\downarrow$에 더해, 어떤 모델의 학습에도 쓰지 않은 \textbf{독립 지표} \textbf{VGG16-LPIPS}$\downarrow$와 \textbf{\texttt{FlatGrain}}$\downarrow$(정답이 평탄한 배경 화소에서 생성 이미지의 Sobel 기울기 평균$\times$127.5)를 쓴다. \textbf{복사 기준선}은 첫 프레임을 그대로 반복하는 예측으로, 이보다 나쁘면 ``아무것도 안 하는 것보다 못한'' 모델이다. 신뢰구간은 장면 단위 paired bootstrap 95\% CI다.
+
+% ---------------------------------------------------------------------
+\subsection{정량적 평가 (Quantitative Results)}
+\label{sec:quant}\label{sec:main}
+\subsubsection{주 결과: TinyWorlds 동일 장면 직접 비교 (P2)}
+\label{sec:p2}
+\begin{table}[t]
+\centering\small
+\caption{\textbf{TinyWorlds 대비 동일 장면 직접 비교} (P2, test 64장면, 문맥 4프레임 뒤 16스텝). TinyWorlds(TW)는 Procgen 4개($^\dagger$)에서 같은 데이터로 공식 레시피에 따라 재학습했고, 나머지 5개에서는 공개 체크포인트를 썼다. 공개본 중 Sonic은 F1(학습 붕괴) 판정을 받았고 Zelda·Pong은 F3(무조건부 dynamics, $^\ddagger$)에 해당한다.
+이 표의 \STARD{} v1 (EDM) 열에서 Procgen 4개는 3-seed 평균(Climber res8 PSNR 17.99 dB)이며, \cref{tab:climber16}에서는 seed 0만으로 비교했다(res8 17.65 대 res16 19.95 dB).
+\textbf{v3}는 같은 64장면에서 \STARDiii{}(4-step, LPIPS 0\%)를 한 번 평가한 결과다. Climber의 v3는 \STARA{} res16이며 EDM과 같은 res8 공정 대조군은 P1(\cref{tab:v8})에 병기했다. 굵은 글씨는 TW와 v3 중 우위(4개 지표 모두 9/9)다.}
+\label{tab:main}
+\setlength{\tabcolsep}{2.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l cccc cccc ccc cc}
+\toprule
+ & \multicolumn{4}{c}{PSNR $\uparrow$} & \multicolumn{4}{c}{AlexNet LPIPS $\downarrow$} & \multicolumn{3}{c}{\textbf{독립 VGG16} $\downarrow$} & \multicolumn{2}{c}{SSIM $\uparrow$} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-12}\cmidrule(lr){13-14}
+게임 & \textcolor{gray}{복사} & TW & EDM & \textbf{v3} & \textcolor{gray}{복사} & TW & EDM & \textbf{v3} & \textcolor{gray}{복사} & TW & \textbf{v3} & TW & \textbf{v3} \\
+\midrule
+\csname @@input\endcsname auto/tab_main_v8_rows.tex
+\bottomrule
+\end{tabular}}
+\end{table}
+\cref{tab:main}에서 \STARDiii{}(4-step)는 TinyWorlds와 같은 test 장면에서 네 지표 모두 앞섰다. 공식 레시피로 재학습한 Procgen 4개($^\dagger$)에서 \textbf{4/4}, 공개 체크포인트 5개까지 포함하면 \textbf{9/9}다. 공개본에는 학습이 붕괴한 Sonic(F1)과 무조건부 dynamics를 쓰는 Zelda·Pong(F3, $^\ddagger$)이 포함된다(부록 \ref{app:audit}). 9개 게임의 평균은 다음과 같다.
+\begin{itemize}\setlength\itemsep{0pt}
+\item \textbf{PSNR} \PiiTwPs{}$\to$\textbf{\PiiViiiPs{} dB} (\PiiDPs{} dB), \textbf{AlexNet-LPIPS} \PiiTwAl{}$\to$\textbf{\PiiViiiAl{}} ($-$\PiiAlRel\%),
+\item \textbf{독립 VGG16-LPIPS} \PiiTwVg{}$\to$\textbf{\PiiViiiVg{}} ($-$\PiiVgRel\%), \textbf{SSIM} \PiiTwSs{}$\to$\textbf{\PiiViiiSs{}}
+\end{itemize}
+4-step의 생성 속도는 12.3 FPS로 TinyWorlds(2.1 FPS)의 5.9배다. 같은 체크포인트를 2-step으로 실행하면 \textbf{24.7 FPS(11.8배)}다(\cref{tab:speed}). TinyWorlds는 9게임 평균에서 ``복사''보다도 나쁘지만, \STARDiii{}는 복사보다 낫다. 행동 반응성도 확인했다. 같은 코드를 8스텝 연속 입력하면 생성 화면이 그 방향(${\pm}45^\circ$)으로 움직인 비율이 Jumper .94, Zelda .78, CoinRun .63이다(우연 .11, 부록 \cref{fig:compass}).
+부록에는 \cref{tab:main}의 \textbf{\STARD{} v1 (EDM)}에 대한 P2 신뢰구간(\cref{tab:ci}), 이동 부분집합 결과(\cref{tab:moving}), 스텝별 오차(\cref{fig:horizon})를 제시한다.
+\begin{table}[t]
+\centering\small
+\caption{\textbf{모델 크기와 생성 속도} (V100, 배치 1). \textbf{생성 해상도는 $64{\times}64$ RGB, 웹 콘솔 표시 해상도는 $512{\times}512$다.} TinyWorlds와 \STARD{} v1--v3의 FPS는 9개 게임 평균이다. CoinRun 화질은 같은 프로토콜 안에서만 비교한다. $^\S$배치 1에서는 연산보다 커널 호출 지연이 커 32ch(7.2 FPS)와 64ch(8.2 FPS)의 속도 차이가 작다.}
+\label{tab:speed}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+ & & & & \multicolumn{3}{c}{CoinRun test 화질} & \\
+\cmidrule(lr){5-7}
+모델 & dynamics 파라미터 & 샘플링 & FPS & 프로토콜 & PSNR16 & VGG16 & 비고 \\
+\midrule
+TinyWorlds & 2.9M & MaskGIT 10 & 2.1 & P2 (64장면) & 9.09 & -- & Alex .327 \\
+\STAR{}-small (32ch) & 5.5M & Euler 6 & 7.2$^\S$ & P2 (64장면) & 16.49 & -- & Alex .071 \\
+\midrule
+\STARD{} v1 (EDM, 64ch) & 19.7M & Euler 6 & 8.2 & P1 (48장면) & 17.55 & .123 & 어두운 게임 드리프트 \\
+\STARDv{} & 19.7M & 1-step shortcut & \textbf{48.3} & P1 (48장면) & 18.04 & .137 & AlexNet 과적합·그레인 \\
+\textbf{\STARDiii{} (2-step)} & 19.7M & 직선 Euler 2 & \textbf{24.7} & P1 (48장면) & \textbf{19.46} & .101 & \textbf{LPIPS 0\%, 실시간} \\
+\textbf{\STARDiii{} (4-step)} & 19.7M & 직선 Euler 4 & 12.3 & P1 (48장면) & 19.11 & \textbf{.090} & \textbf{LPIPS 0\%, 최고 화질} \\
+\midrule
+\STARM{} (Layout+Sc) & 19.7M + 1.94M & 1-step + 플래너 & 40.4 & -- & -- & -- & CoinRun P3/P4 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsubsection{지표 해킹(metric hacking) 감사와 9개 게임 test (P1)}
+\label{sec:p1}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{\figdir/v8_audit_hack.pdf}
+\caption{\textbf{지표 해킹(metric hacking) 감사와 속도-화질 파레토 (P1, 9개 게임 test).} (a) v1(EDM 6-step) 대비 변화율(낮을수록 좋음). v2는 학습에 쓴 AlexNet 지표(주황 빗금)로는 9/9 개선처럼 보이지만, 학습에 쓰지 않은 VGG16(빨강)에서는 6/9 게임에서 오히려 나빠진다. v3(청록, 4-step)는 v1 대비 9/9 게임에서 VGG16을 개선한다(Climber r16 기준, r8 공정 대조군은 8/9). (b) 평탄한 배경의 잡음량(\texttt{FlatGrain}). v3는 9/9 게임에서 v2보다 잡음이 유의하게 적다(Climber r16 기준, r8 공정 대조군은 8/9). (c) 속도 대 화질. v1과 v2는 ``복사'' 기준선(점선)보다 나쁘지만, v3는 2-step(24.7 FPS)과 4-step(12.3 FPS) 모두 기준선보다 좋다.}
+\label{fig:audit_hack}
+\end{figure}
+\cref{fig:audit_hack}와 \cref{tab:v8,tab:v8_ci}는 \STAR{} 내부의 세 단계(v1 EDM 6-step, v2 1-step, v3)를 같은 test 장면에서 32스텝까지 비교한다.
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{v2의 지표 해킹}: 학습에 쓴 AlexNet 지표로는 9/9 개선처럼 보이지만, 독립 VGG16에서는 v1에게 6/9 게임 졌다.
+\item \textbf{v3의 개선과 Climber 공정 대조군.} v3(4-step)가 v1(EDM 6-step)보다 VGG16과 PSNR16에서 앞선 게임 수는 각 지표에서 \textbf{Climber res16 기준 9/9, res8 공정 대조군 기준 8/9}다. v3가 v2보다 평탄 배경 잡음(\texttt{FlatGrain})을 줄인 게임 수도 2-step과 4-step 모두 Climber res16 기준 9/9, res8 기준 8/9였다. v1 대비 v3(2-step)의 PSNR16과 donor gap은 두 조건 모두 9/9 게임에서 개선됐다.
+Climber에서 v1과 같은 \STARA{} res8을 쓰면 v3(4-step)와 v1의 VGG16은 .179 대 .177로, 차이의 95\% CI가 0을 포함해 통계적으로 구분되지 않는다(\cref{tab:v8_ci}). PSNR16은 4-step이 19.00 dB로 v1의 19.20 dB보다 낮고, 2-step은 19.23 dB로 더 높다. \texttt{FlatGrain}은 2-step 3.86, 4-step 3.89로 v2의 3.84와 유의차가 없다.
+Climber res8 기준으로도 v3(4-step)의 9게임 평균 VGG16은 .224로 v1(.273)보다 크게 낮고 복사(.236)도 앞선다. v2에서 무너졌던 Pong의 공 궤적은 v3 2-step에서 PSNR 36.95 dB로 복구됐다.
+\item \textbf{복사 기준선 최초 격파}: 복사는 움직이지 않는 화소를 완벽히 맞히므로, 화면 대부분이 정지한 장면이 많은 게임(Zelda 등)에서는 매우 강한 기준선이다. v1(.273)과 v2(.247)는 9게임 평균 VGG16에서 복사(.236)에 졌지만, Climber res16 기준 \textbf{v3(4-step)는 처음으로 9게임 평균에서 복사를 유의하게 앞섰다}(\ViiiAvgVgFour{} 대 \ViiiAvgVgCopy{}, CI \ViiiCiVgCopy{}). 화면 변화가 큰 상위 50\% \textbf{이동 구간에서는 7/9 게임에서 복사를 이겼고}(평균 \ViiiAvgMovVgFour{} 대 \ViiiAvgMovVgCopy{}, CI \ViiiCiVgMovC{}), 이전 모델이 모두 졌던 \textbf{Zelda 이동 구간}에서도 처음으로 복사를 앞섰다(.477 대 .486, 단 CI는 0을 포함). Sonic과 PicoDoom은 여전히 복사보다 나쁘다(\cref{sec:limit}).
+\end{itemize}
+\begin{table}[t]
+\centering\small
+\caption{\textbf{9개 게임 held-out test 주 비교 (프로토콜 P1: test 48장면, 32스텝 롤아웃, 1--16스텝 지표).} 모든 모델은 행동 라벨 0\%이며 동일 test 장면을 평가했다. \STARDv{} 열의 Alex$^\ast$는 학습 손실에 직접 쓰인 AlexNet LPIPS이고, \textbf{VGG16}과 \textbf{Grain}(\texttt{FlatGrain})은 모든 모델이 학습에 쓰지 않은 독립 화질 지표다. Climber는 EDM 6-step과 동일한 \STARA{}를 쓴 \textit{res8 공정 대조군}과 \textit{res16}을 모두 제시하며, 하단에 각각의 9게임 평균을 함께 보고한다. 굵은 글씨는 행 내 최고값(Grain은 학습 모델 중 최고).}
+\label{tab:v8}
+\setlength{\tabcolsep}{2.0pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l cc ccc cccc ccc ccc}
+\toprule
+ & \multicolumn{2}{c}{복사} & \multicolumn{3}{c}{EDM 6-step (8.2 FPS)} & \multicolumn{4}{c}{\STARDv{} 1-st (48.3 FPS)} & \multicolumn{3}{c}{\textbf{\STARDiii{} 2-st (24.7 FPS)}} & \multicolumn{3}{c}{\textbf{\STARDiii{} 4-st (12.3 FPS)}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-10}\cmidrule(lr){11-13}\cmidrule(lr){14-16}
+게임 & PSNR & VGG & PSNR & VGG & Grain & PSNR & \textcolor{gray}{Alex$^\ast$} & VGG & Grain & PSNR & VGG & Grain & PSNR & VGG & Grain \\
+\midrule
+\csname @@input\endcsname auto/tab_v8_rows.tex
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{table}[t]
+\centering\small
+\caption{\textbf{\STARDiii{}(4-step) 차이의 95\% 장면 paired bootstrap 신뢰구간 및 조종성 (P1, test 48장면).} 음수가 \STARDiii{}에 유리하다. \textbf{굵은 글씨}는 95\% CI가 0 미만으로 유의 개선, \textcolor{gray}{회색}은 유의차 없음, 보통 글씨는 유의 악화다. ``이동 구간''은 GT 변화량 상위 50\%(24장면)이다. 참고로 게임당 전체 48장면을 쓴 9게임 평균의 $\Delta$VGG16 vs 복사는 $-$.013 [$-$.022, $-$.005] (Climber r16 기준)다. DonorGap은 EDM 6-step $\to$ \STARDiii{} 2-step(test 64문맥)이다.}
+\label{tab:v8_ci}
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l ccccc}
+\toprule
+게임 & $\Delta$VGG16 vs EDM6 & $\Delta$VGG16 vs \STARDv{} & $\Delta$Grain vs \STARDv{} & 이동 구간 $\Delta$VGG16 vs 복사 & DonorGap $\uparrow$ \\
+\midrule
+\csname @@input\endcsname auto/tab_v8_ci_rows.tex
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{\figdir/fig_learning.pdf}
+\caption{\textbf{\STARDiii{} 학습 곡선 (9개 게임, seed 0, 30k step).} (a) 학습 속도 손실 $\lVert\Delta v\rVert^2$(5구간 이동평균, 로그 축). (b) 5k step마다 측정한 검증 분할 8스텝 롤아웃 PSNR의 복사 기준선 대비 이득. (c) 30k step 최종 이득. 색은 (c)의 게임 순서와 같다. 수치는 학습 로그(\texttt{log.jsonl})에서 그대로 추출했다.}
+\label{fig:learning}
+\end{figure}
+\paragraph{학습 손실 곡선.} \cref{fig:learning}은 9개 게임 \STARDiii{}의 학습 로그다. 학습 손실은 모든 게임에서 1--3 자릿수 줄었고 발산하지 않았다. 검증 분할 예측 성능(복사 대비 PSNR 이득)은 Pong +12.4, CoinRun +9.2, Climber +7.8 dB까지 올랐고, 일찍 정체한 Sonic(+0.2)·PicoDoom(+1.4)·Pole(+1.5)이 test에서도 가장 약했다.
+
+\subsubsection{\STARM{} 정량 평가 (P3, P4)}
+\label{sec:starm}\label{sec:ext}
+\paragraph{맵 논리 (P3).} 같은 코드와 학습량에서 타일 지도 조건만 뺀 대조군(Plain 25k)과 비교하면, 지도 조건은 17--24스텝 LPIPS를 .114$\to$.081($-$29\%)로 낮추고, 1-step Layout+Shortcut 렌더러도 .0845($-$26\%)를 40.4 FPS로 달성한다(\cref{tab:maplogic}).
+\begin{table}[t]
+\centering\small
+\caption{\textbf{맵 논리 비교} (프로토콜 P3: CoinRun 검증 128장면, seed 1개, oracle 코드, 문맥 4). Plain 25k는 STAR-Layout과 동일 코드·학습량에서 타일맵 조건만 뺀 대조군이다. 아래 두 행은 LPIPS 차이의 95\% CI다.}
+\label{tab:maplogic}
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l cc cc cc}
+\toprule
+ & \multicolumn{2}{c}{1--16스텝} & \multicolumn{2}{c}{17--24스텝} & & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+방법 & PSNR $\uparrow$ & LPIPS $\downarrow$ & PSNR $\uparrow$ & LPIPS $\downarrow$ & donor gap $\uparrow$ & FPS $\uparrow$ \\
+\midrule
+EDM 6-step (\STARD{}, 30k) & 17.80 & .0546 & 14.55 & .1097 & 6.96 & 8.1 \\
+Plain 25k (대조군, 6-step) & 18.54 & .0486 & 14.32 & .1143 & 7.67 & 7.8 \\
+Shortcut 1-step & 18.63 & .0479 & 15.52 & .0927 & 7.89 & \textbf{48.2} \\
+STAR-Layout (6-step) & \textbf{19.48} & \textbf{.0391} & \textbf{16.17} & \textbf{.0809} & \textbf{8.46} & 7.6 \\
+Layout+Shortcut (1-step) & 19.34 & .0438 & 16.12 & .0845 & 8.43 & 40.4 \\
+\midrule
+\textit{CI: Layout $-$ Plain} & & {\scriptsize[$-$.0185, .0000]} & & {\scriptsize\CiLayPlainB} & & \\
+\textit{CI: Layout+Shortcut $-$ Plain} & & {\scriptsize\CiLscPlainA} & & {\scriptsize\CiLscPlainB} & & \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\paragraph{영구 기억 (P4).} 오른쪽으로 16스텝 간 뒤 왼쪽으로 16스텝 돌아와 마지막 화면을 출발 화면과 비교했다. 같은 렌더러에서 기억 유무만 바꿨고, 설정은 CoinRun 검증에서 고정해 다른 게임에 조정 없이 적용했다. 루프($k{=}16$) 배경 PSNR 이득은 CoinRun \textbf{+13.9 dB}, Ninja \textbf{+4.5 dB}, Jumper \textbf{+0.8 dB}로 세 게임 모두 CI가 0을 넘었고(\cref{tab:starm_games}), 이득은 위치 오차(0.6, 4.6, 9.8\,px)가 작을수록 컸다. Climber는 화면이 거의 세로로만 천천히 움직여 재방문 자체가 드물다($-0.6$ dB). TinyWorlds는 기억 장치가 없고 16스텝 안에 이미 무너지므로 이 실험에서 제외했다.
+\begin{table}[t]
+\centering\small
+\caption{\textbf{게임별 \STARM{} 효과} (프로토콜 P4: test 1회 실행, 설정은 CoinRun 검증에서 고정). 루프는 오른쪽 16스텝 뒤 왼쪽 16스텝이며, $\Delta$는 \STARM{}$-$기억 없음(95\% bootstrap CI)이다.}
+\label{tab:starm_games}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l c ccc c cc cc c}
+\toprule
+ & & \multicolumn{3}{c}{루프($k{=}16$) 배경 PSNR $\uparrow$} & 검증 & \multicolumn{2}{c}{루프 LPIPS $\downarrow$} & \multicolumn{2}{c}{위치 오차 (px) $\downarrow$} & 진행 LPIPS 25--48 \\
+\cmidrule(lr){3-5}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+게임 & 장면 & 기억 없음 & \STARM{} & $\Delta$ [95\% CI] & $\Delta$ & 기억 없음 & \STARM{} & 기억 없음 & \STARM{} & $\Delta$ [95\% CI] \\
+\midrule
+CoinRun & 96 & 12.80 & \textbf{26.72} & +13.9 [12.9, 14.9] & +15.6 & .218 & \textbf{.029} & 8.8 & \textbf{0.6} & +.019 [.006, .032] \\
+Ninja & 85 & 15.95 & \textbf{20.44} & +4.5 [3.8, 5.2] & +5.5 & .259 & \textbf{.141} & 14.0 & \textbf{4.6} & +.005 [$-$.009, .020] \\
+Jumper & 65 & 14.91 & \textbf{15.66} & +0.8 [0.3, 1.2] & +1.1 & .269 & \textbf{.193} & 14.0 & \textbf{9.8} & $-$.009 [$-$.017, $-$.003] \\
+Climber & 96 & \textbf{15.86} & 15.31 & $-$0.6 [$-$0.9, $-$0.3] & $-$0.4 & .317 & \textbf{.283} & 13.0 & 13.1 & .000 [.000, .000] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% ---------------------------------------------------------------------
+\FloatBarrier
+\subsection{정성적 평가 및 시연 동영상 스틸 컷 (Qualitative Results \& Demo Still Cuts)}
+\label{sec:qual}
+\paragraph{TinyWorlds 대 \STARDiii{} (P2, 16스텝).} \cref{fig:p2strips}는 대표 4개 게임의 첫 test 장면(고르지 않음)에서 두 모델이 만든 프레임이다. TinyWorlds는 CoinRun에서 어두운 배경이 바닥까지 번지고, Ninja는 $t{=}12$에 벽돌 지형이 무너지며, Zelda는 $t{=}2$부터 전혀 다른 장면이 되고, PicoDoom은 회색 덩어리로 붕괴한다. \STARDiii{}는 같은 입력에서 CoinRun 계단과 Ninja 벽돌을 16스텝까지 유지하고 Zelda·PicoDoom의 색조를 지킨다. 다만 \STARDiii{}도 Zelda 풀 무늬와 PicoDoom 3D 벽의 세부를 흐리게 만드는 한계가 보인다(\cref{sec:limit}).
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{\figdir/v8_p2_tw_vs_v3_strips.png}
+\caption{\textbf{TinyWorlds 대 \STARDiii{} (4-step) 16스텝 롤아웃} (P2, 대표 4개 게임, 각 게임의 첫 test 장면으로 고정해 고르지 않음, 열은 $t{=}0$ 문맥과 $t{=}2,4,8,12,16$). 각 블록은 위부터 정답, TinyWorlds, \STARDiii{}다. 저장된 P2 출력(\texttt{official.npz}, \texttt{rfx\_s4.npz})에서 그대로 그렸다.}
+\label{fig:p2strips}
+\end{figure}
+\paragraph{\STAR{} 내부 단계 비교 (P1, 32스텝).} \cref{fig:qual}에서 v1은 PicoDoom이 하얗게 날아가고 Ninja·Jumper 배경색이 변하며, v2는 평탄한 하늘에 자글거리는 잡음이 생긴다. v3는 CoinRun 계단·Climber 발판·Pole Position 커브·Pong 공 궤적을 32스텝까지 유지한다.
+\begin{figure}[!htbp]
+\centering\scriptsize
+\begin{tikzpicture}[x=\linewidth,y=\linewidth]
+\node[anchor=north west, inner sep=0] at (0.065,0) {\includegraphics[width=0.302\linewidth]{\figdir/v8_qual_s0_coinrun.png}}; \node[anchor=south, inner sep=1pt] at (0.216,0) {CoinRun};
+\node[anchor=north west, inner sep=0] at (0.378,0) {\includegraphics[width=0.302\linewidth]{\figdir/v8_qual_s0_climber.png}}; \node[anchor=south, inner sep=1pt] at (0.529,0) {Climber (r16)};
+\node[anchor=north west, inner sep=0] at (0.691,0) {\includegraphics[width=0.302\linewidth]{\figdir/v8_qual_s0_zelda.png}}; \node[anchor=south, inner sep=1pt] at (0.842,0) {Zelda};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.025) {정답};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.075) {EDM 6};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.125) {v2 1-st};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.175) {\textbf{v3 4-st}};
+\end{tikzpicture}\\[2pt]
+\begin{tikzpicture}[x=\linewidth,y=\linewidth]
+\node[anchor=north west, inner sep=0] at (0.065,0) {\includegraphics[width=0.302\linewidth]{\figdir/v8_qual_s0_ninja.png}}; \node[anchor=south, inner sep=1pt] at (0.216,0) {Ninja};
+\node[anchor=north west, inner sep=0] at (0.378,0) {\includegraphics[width=0.302\linewidth]{\figdir/v8_qual_s0_jumper.png}}; \node[anchor=south, inner sep=1pt] at (0.529,0) {Jumper};
+\node[anchor=north west, inner sep=0] at (0.691,0) {\includegraphics[width=0.302\linewidth]{\figdir/v8_qual_s0_picodoom.png}}; \node[anchor=south, inner sep=1pt] at (0.842,0) {PicoDoom};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.025) {정답};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.075) {EDM 6};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.125) {v2 1-st};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.175) {\textbf{v3 4-st}};
+\end{tikzpicture}\\[2pt]
+\begin{tikzpicture}[x=\linewidth,y=\linewidth]
+\node[anchor=north west, inner sep=0] at (0.065,0) {\includegraphics[width=0.302\linewidth]{\figdir/v8_qual_s0_sonic.png}}; \node[anchor=south, inner sep=1pt] at (0.216,0) {Sonic};
+\node[anchor=north west, inner sep=0] at (0.378,0) {\includegraphics[width=0.302\linewidth]{\figdir/v8_qual_s0_pole.png}}; \node[anchor=south, inner sep=1pt] at (0.529,0) {Pole Position};
+\node[anchor=north west, inner sep=0] at (0.691,0) {\includegraphics[width=0.302\linewidth]{\figdir/v8_qual_s0_pong.png}}; \node[anchor=south, inner sep=1pt] at (0.842,0) {Pong};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.025) {정답};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.075) {EDM 6};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.125) {v2 1-st};
+\node[anchor=east, inner sep=1pt] at (0.062,-0.175) {\textbf{v3 4-st}};
+\end{tikzpicture}\\[1pt]
+\caption{\textbf{9개 게임 held-out test 정성 비교} (P1, 미리 고정한 첫 장면 $s_0$, 열은 $t{=}0,4,8,16,24,32$). 행은 위부터 정답, EDM 6-step, \STARDv{}(1-step), \textbf{\STARDiii{}(4-step)}이다. EDM 6-step은 PicoDoom 화이트아웃, Ninja·Jumper 배경 변색, Pong 배경 잡음을 보이고, \STARDv{}는 Ninja·Jumper·Climber 하늘 그레인과 PicoDoom 갈색 노이즈 뭉개짐, Pong 후반 궤적 오류를 보인다. \STARDiii{}는 LPIPS 손실 없이 이 결함을 해소하고(PicoDoom 3D 벽돌 복도·Pole 커브·Pong 픽셀 정합 유지), Sonic의 고속 존 전환 실패만 공통 한계로 남는다.}
+\label{fig:qual}
+\end{figure}
+\paragraph{\STARM{} 맵 논리와 루프 복원.} \cref{fig:maplogic}에서 지도 조건이 없는 모델은 $t{\ge}16$에 가짜 기둥과 계단을 만들지만 STAR-Layout은 $t{=}24$까지 정답 지형을 유지한다. \cref{fig:starm_games}의 왕복 루프에서는 기억 없는 모델이 출발 지형을 잊고 \STARM{}이 이를 복원한다.
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.86\linewidth]{\figdir/fig_maplogic_s0.pdf}
+\caption{\textbf{24스텝 롤아웃의 맵 일관성} (P3, CoinRun 검증 장면 s0, 4스텝 간격). EDM·Shortcut·Plain 25k는 $t{\ge}16$에서 가짜 기둥과 계단이 생기지만, STAR-Layout과 Layout+Shortcut은 $t{=}24$까지 정답 지형을 유지한다.}
+\label{fig:maplogic}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{\figdir/starm_games.png}
+\caption{\textbf{Ninja와 Jumper의 루프} (검증 장면 0). 위 행 기억 없음, 아래 행 \STARM{}. Ninja에서는 $t{=}32$ 복귀 시 출발 벽과 발판이 되살아나고, Jumper는 위치 오차(9.8\,px) 때문에 일부만 복원된다. CoinRun 루프는 \cref{fig:teaser}·부록 \cref{fig:starm} 참조.}
+\label{fig:starm_games}
+\end{figure}
+
+\paragraph{시연 동영상 타임스탬프 가이드.} 제출 영상(\url{\ytlink}, 78.9초, 1920$\times$1080, 30 fps)의 구간 경계는 업로드 원본 파일의 장면 전환 검출(\texttt{ffmpeg} scene filter)로 확인했다(\cref{tab:video}). 대표 장면의 스틸 컷은 \cref{fig:stillcuts}에 실었다.
+\begin{table}[!htbp]
+\centering\small
+\caption{\textbf{제출 YouTube 영상(\url{\ytlink})의 구간별 내용.} 시각은 업로드 원본에서 검출한 장면 전환 시점(초)이다.}
+\label{tab:video}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l l p{10.2cm}}
+\toprule
+구간 (초) & 장면 & 내용 \\
+\midrule
+0.0--4.5 & 제목 & TinyWorlds 대비 9/9, 지표 해킹 0, 영구 기억의 세 결과 요약 \\
+\textbf{4.5--41.5} & \textbf{실시간 조작 (Live Play)} & 방향키 입력열에 따라 \STARDiii{}(4-step)가 매 프레임을 새로 생성한 녹화로, 웹 콘솔과 같은 체크포인트·샘플러·게임별 키 매핑을 쓴다. 정답 영상 없이 미학습 test 장면에서 시작하며, 오른쪽 패널에 현재 입력과 $3{\times}3$ 코드가 표시된다. CoinRun (4.5--11.5), Zelda (11.5--16.8), Jumper (16.8--22.8), PicoDoom (22.8--29.2), Pole Position (29.2--35.2), Pong (35.2--41.5). 게임마다 test 장면 64--128개 $\times$ 입력열 3--7개를 생성하고, 정답 없이 계산한 안정성 점수(\STARA{} 입력 일치율·프레임 급변·선명도·색 변화) 상위 녹화를 육안으로 검토해 골랐다(화면에 표기). 무작위 녹화의 한계는 \cref{sec:limit} 참조. \\
+41.5--53.0 & TinyWorlds 대 \STARDiii{} & 9개 게임의 정답 $|$ TinyWorlds (2.1 FPS) $|$ \STARDiii{}를 P2 test 장면에서 16스텝까지 동시 재생 \\
+53.0--63.4 & 지표 해킹(metric hacking) 감사 & Zelda·PicoDoom·Ninja·Pong에서 정답 $|$ v1 EDM 6-step $|$ v2 $|$ v3를 32스텝까지 비교 \\
+63.4--74.4 & \STARM{} 루프 & CoinRun(+13.9 dB)·Ninja(+4.5 dB) test 왕복 루프에서 기억 없음과 \STARM{} 비교 \\
+74.4--78.9 & 요약 & 세 결과와 코드 저장소 링크 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\FloatBarrier
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth]{\figdir/v8_demo_stillcuts.png}
+\caption{\textbf{제출 시연 영상의 핵심 스틸 컷} (\url{\ytlink}). \textbf{(a) 왼쪽 위, 8.0초}: 실시간 키보드 조작. 미학습 CoinRun test 레벨에서 ``$\to$ 오른쪽'' 입력(오른쪽 패널의 강조된 칸)에 따라 모델이 생성한 화면이다. \textbf{(b) 오른쪽 위, 52.5초}: 9개 게임 정답 $|$ TinyWorlds (2.1 FPS) $|$ \STARDiii{} 동시 비교($t{=}16$). \textbf{(c) 왼쪽 아래, 63.0초}: 지표 해킹(metric hacking) 감사, Zelda·PicoDoom·Ninja·Pong의 v1 $|$ v2 $|$ v3 ($t{=}32$). \textbf{(d) 오른쪽 아래, 73.8초}: \STARM{} 영구 기억 루프, CoinRun·Ninja test에서 복귀 시점($t{=}32$)의 기억 없음 대 \STARM{}.}
+\label{fig:stillcuts}
+\end{figure}
+
+% =====================================================================
+\FloatBarrier
+\section{결론 및 향후 과제 (Conclusion \& Future Work)}
+\label{sec:concl}
+\subsection{연구 결과 요약}
+TinyWorlds의 실패는 모델 크기가 아니라 마스킹 불일치(F5), 움직임과 무관한 잠재 행동(F7), 장면 컷 오염 때문이었다. 또 1-step 가속에 AlexNet LPIPS를 더한 모델은 독립 감사에서 지표 해킹과 잡음 누출을 드러냈다. 이 이중 진단을 바탕으로 만든 \STAR{}는 메타버스 월드 모델의 세 요건을 \textbf{각각의 배포 경로에서} 실증했다. \STARDiii{}와 \STARM{}의 통합은 향후 과제다.
+\begin{itemize}\setlength\itemsep{1pt}
+\item \textbf{조종성.} 행동 라벨 없이 움직임에 고정된 9방향 행동(\STARA{})을 얻었다. 웹 콘솔은 9개 게임을 모두 지원하며, 시연 영상에는 그중 6개 게임의 실시간 키보드 조작 녹화를 실었다.
+\item \textbf{실시간 고화질.} 지각 손실 0\%의 \STARDiii{}를 \textbf{4-step(12.3 FPS, TinyWorlds의 5.9배)}으로 실행한 P2 비교에서 9개 게임의 4개 지표 모두 앞섰다. TinyWorlds와 같은 test 장면에서 평균 PSNR은 \PiiTwPs{}$\to$\PiiViiiPs{} dB, 독립 VGG16-LPIPS는 \PiiTwVg{}$\to$\PiiViiiVg{}로 개선됐다(\cref{tab:main}). 같은 체크포인트를 \textbf{2-step}으로 실행하면 \textbf{24.7 FPS(11.8배)}로 실시간 조작할 수 있다. P1에서 두 설정의 화질은 대등했고, 9게임 평균 VGG16에서 처음으로 복사 기준선을 앞섰다.
+\item \textbf{장기 기억.} \STARM{}의 루프($k{=}16$) 배경 PSNR 이득은 CoinRun +13.9 dB, Ninja +4.5 dB, Jumper +0.8 dB였다.
+\end{itemize}
+
+\subsection{한계점 및 개선 방향}
+\label{sec:limit}\label{sec:future}
+\paragraph{실험상의 한계.}
+\begin{enumerate}\setlength\itemsep{1pt}
+\item \textbf{Oracle 행동 평가.} 정량 평가(P1·P2·P3)의 행동은 정답 프레임 쌍에서 추론한 코드라 실제 움직임 정보가 코드에 스며들 수 있다. 행동 조건부 모델에 같은 방식을 적용했으며, 정답 없이 행동을 넣는 경우(정지·고정 무작위·스텝별 무작위)의 안정성은 부록 \cref{tab:nonoracle}에 따로 보고했다.
+\item \textbf{미해결 게임.} 고속 관성·패럴랙스·존 전환이 있는 \textbf{Sonic}과 어두운 3D 복도인 \textbf{PicoDoom}은 TinyWorlds보다는 낫지만 독립 VGG16에서 복사보다 나쁘다. 배경의 다른 물고기가 움직이는 \textbf{BigFish}에서는 \STARA{}가 플레이어 움직임을 잡지 못했다(부록 \ref{app:neg}). 시연 영상의 실시간 조작 녹화는 여러 녹화 중 안정적인 것을 고른 결과로, 무작위 장면과 입력에서는 Ninja 지형 붕괴, 벽 쪽으로 계속 전진할 때의 PicoDoom 흐려짐, 벽 끼임 같은 실패가 나타난다.
+\item \textbf{속도-화질 트레이드오프와 단일 seed.} \STARDiii{}는 v2(48.3 FPS)보다 느린 24.7/12.3 FPS를 택하는 대신 지표 해킹과 잡음을 없앴다. P1·P3·P4는 연산 예산 때문에 seed 1개이며, 불확실성은 장면 단위 95\% CI로 보완했다.
+\item \textbf{하드웨어 메모리·해상도 제약.} 공유 V100 4장에서 실험해 해상도를 $64{\times}64$, 모델을 19.7M으로 제한했다. 공유 부하와 웹 왕복 때문에 실제 콘솔의 체감 속도는 벤치마크(24.7 FPS)보다 낮을 수 있다.
+\item \textbf{\STARM{}의 개루프 표류.} 대칭 왕복에서는 효과가 크지만, 벽 충돌·점프가 섞인 실제 플레이 재방문(CoinRun 검증 24장면)에서는 위치 추정 오차가 쌓여 이득이 없었고($-1.9$ dB, 유의차 없음), 25--48스텝 진행 화질도 소폭 손해가 있다(LPIPS $+.019$). \STARM{}은 아직 1-step 렌더러에 연결되어 있다.
+\end{enumerate}
+\paragraph{핵심 구조적 병목과 향후 과제.}
+\begin{enumerate}\setlength\itemsep{1pt}
+\item \textbf{전역 9-code 행동의 표현 한계.} \STARA{}는 화면 전체의 대표 이동 하나를 9방향으로 양자화하므로, Sonic의 고속 관성, PicoDoom의 3D 방사형(전진·회전) 이동, 배경 대비 작은 스프라이트의 움직임을 담기 어렵다. $\Rightarrow$ 연속값·국소(객체별) 잠재 행동과 3D 회전·전진을 분리한 행동 공간.
+\item \textbf{19.7M 픽셀 U-Net과 4프레임 문맥의 한계.} 3D 벽 질감과 고속 장면의 세부가 흐려진다(\cref{fig:p2strips}). 해상도를 높이면 픽셀 공간 비용이 크게 늘어난다. $\Rightarrow$ 잠재 공간 Rectified Flow와 초해상도 렌더러, 더 긴 문맥.
+\item \textbf{\STARM{} 개루프 오도메트리의 누적 오차.} 위치를 코드별 평균 이동의 합으로만 추정해 충돌·점프 시 오차가 쌓인다. $\Rightarrow$ 생성 화면과 캔버스를 대조해 위치를 보정하는 폐루프 오도메트리, 그리고 \STARM{} 캔버스와 \STARDiii{}의 통합.
+\end{enumerate}
+이와 함께 정답 없이 사람이 직접 조작하는 상호작용 벤치마크를 구축해 oracle 평가의 한계를 해소할 계획이다.
+
+\FloatBarrier
+{\small
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+}
+
+% ================= appendix =================
+\newpage
+\appendix
+\FloatBarrier
+\section{세부 구조와 설계 분석}
+\label{app:design}
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=2mm]},
+  blk/.style={draw=ink, rounded corners=2pt, align=center, minimum height=10mm, minimum width=20mm, line width=0.5pt},
+  img/.style={inner sep=0pt, draw=ink!60, line width=0.4pt},
+  lab/.style={font=\scriptsize, text=ink!75}]
+% ================= STAR-A =================
+\draw[ours, dashed, rounded corners=4pt, fill=ours!3] (-1.0,-0.35) rectangle (13.7,2.75);
+\node[anchor=west, text=ours, font=\small\bfseries] at (-0.9,2.5) {\STARA{}\,\normalfont\scriptsize — 움직임이 곧 행동};
+\node[img] (a0) at (0.45,1.55) {\includegraphics[width=8.5mm]{figs/parts/gt3.png}};
+\node[img] (a1) at (0.45,0.45) {\includegraphics[width=8.5mm]{figs/parts/gt4.png}};
+\node[lab, left=1pt of a0] {$x_t$}; \node[lab, left=1pt of a1] {$x_{t+1}$};
+\node[blk, fill=ours!10] (trunk) at (2.75,1.0) {공유 conv trunk\\{\scriptsize $16{\times}16\to8{\times}8$ 특징}};
+\node[blk, fill=ours!10] (corr) at (5.25,1.0) {$5{\times}5$ 국소 상관\\{\scriptsize + 특징 차}};
+\node[blk, fill=ours!10] (pool) at (7.75,1.0) {전역 mean\\{\scriptsize + 국소 max pooling}};
+\node[blk, fill=ours!10] (anti) at (10.25,1.0) {반대칭 인코더 $g$\\{\scriptsize $g(a,b){=}{-}g(b,a)$}};
+\draw[->] (a0.east) -- (trunk.165); \draw[->] (a1.east) -- (trunk.195);
+\draw[->] (trunk) -- (corr); \draw[->] (corr) -- (pool); \draw[->] (pool) -- (anti);
+\begin{scope}[shift={(12.75,1.0)}]
+  \foreach \i in {-1,0,1}{\foreach \j in {-1,0,1}{\draw[ink!60, fill=ours!12] (0.4*\i-0.19,0.4*\j-0.19) rectangle +(0.38,0.38);}}
+  \fill[ours] (0,0) circle (1.6pt);
+  \foreach \i/\j in {1/0,1/1,0/1,-1/1,-1/0,-1/-1,0/-1,1/-1}{\draw[->, ours!85!black, line width=0.6pt] (0.13*\i,0.13*\j) -- (0.36*\i,0.36*\j);}
+\end{scope}
+\draw[->] (anti.east) -- node[above, lab, pos=0.45]{FSQ} (12.15,1.0);
+\node[lab] at (12.45,1.95) {$a_t\in\{-1,0,1\}^2$};
+\node[lab] at (12.75,0.12) {정지 + 8방향};
+% ================= STAR-D v3 =================
+\begin{scope}[yshift=-0.35cm]
+\draw[ours!70!black, dashed, rounded corners=4pt, fill=ours!4] (-1.0,-4.65) rectangle (13.7,-1.0);
+\node[anchor=west, text=ours!80!black, font=\small\bfseries] at (-0.9,-1.25) {\STARDiii{}\,\normalfont\scriptsize ($x_1$-RF, LPIPS 0\%)};
+\foreach \k/\f in {0/gt0,1/gt1,2/gt2,3/gt3}{\node[img] (c\k) at (-0.15+0.42*\k,-2.75-0.1*\k) {\includegraphics[width=8mm]{figs/parts/\f.png}};}
+\node[lab, align=center] at (0.5,-4.08) {문맥 $x_{t-3:t}$\\{+ 노이즈 $\sigma_c{\sim}\mathcal U(0,0.2)$}};
+\node[img] (nz) at (3.1,-2.85) {\includegraphics[width=8.5mm]{figs/parts/noisy_hi.png}};
+\node[lab, below=2pt of nz] {$(1{-}t)z_0{+}t x_{t+1}$};
+\node[blk, fill=ours!14, minimum width=26mm, minimum height=14mm] (unet) at (5.9,-2.85) {\textbf{U-Net} $c_{\text{skip}}x_t{+}c_{\text{out}}F_\theta$\\{\scriptsize 64ch · 19.7M · AdaGN}};
+\node[blk, fill=ours!10, minimum height=8mm] (cond) at (5.9,-1.55) {\scriptsize 행동 $a_t$ + 시간 $t$ \;(Logit-Normal, $p_{\text{drop}}{=}0.15$)};
+\node[img] (pr) at (8.75,-2.85) {\includegraphics[width=8.5mm]{figs/parts/pred5.png}};
+\node[lab, below=2pt of pr] {$\hat x_{t+1}$};
+\node[blk, fill=gray!10] (frz) at (11.45,-2.85) {고정 \STARA{}\\{\scriptsize $(x_t,\hat x_{t+1})\mapsto\hat a$}};
+\draw[->] (c3.east) -- (unet.west |- c3.east);
+\draw[->] (nz.east) -- (unet.west |- nz.east);
+\draw[->] (cond) -- (unet); \draw[->] (unet) -- (pr); \draw[->] (pr) -- (frz);
+\draw[->, dashed, ours!80!black, line width=0.6pt] (frz.north) |- node[pos=0.72, above, font=\scriptsize]{일관성 $\lambda_c\lVert\hat a-a_t\rVert^2$, $t{>}0.5$} (cond.east);
+\node[lab, align=center] at (9.6,-4.15) {손실: 순수 속도 L2 $\lVert\Delta v\rVert_2^2$ ($c_{\text{skip}}(0){=}0$, \textbf{LPIPS=0}, $\alpha{=}0$)\\추론: 직선 Euler 2-step (24.7 FPS) 또는 4-step (12.3 FPS)};
+\end{scope}
+% code -> condition
+\draw[->, ours, line width=0.8pt] (12.75,-0.05) -- (12.75,-0.62) -- node[below, font=\scriptsize, text=ours!80!black, pos=0.5]{학습: 정답 프레임 쌍에서 추론 \;/\; 상호작용: 사용자가 9개 중 선택} (5.9,-0.62) -- (cond.north);
+\end{tikzpicture}}
+\caption{\textbf{\STARA{}와 \STARDiii{}의 세부 구조.} \STARA{}(위)는 두 프레임의 국소 상관과 반대칭 인코더, $\{-1,0,1\}^2$ FSQ로 정지+8방향 코드를 만든다. \STARDiii{}(아래)는 직선 Rectified Flow 보간 위에 $c_{\text{skip}}(0){=}0$을 만족하는 정확한 $x_1$-사전조건화와 순수 속도 L2 손실만 사용해 초기 노이즈 누출과 LPIPS 지표 해킹을 동시에 방지한다.}
+\label{fig:method_detail}
+\end{figure}
+
+\paragraph{\STARD{} 초기 설계 결정(검증 분할).} \cref{tab:val}은 초기 EDM \STARD{}(움직임 가중 $\alpha{=}5$, 일관성 $\lambda_c{=}0.1$)의 ablation이다. 움직임 가중을 빼자 PSNR이 15.79$\to$18.30, donor gap이 4.66$\to$6.75로 크게 올라 $\alpha{=}0$을 확정했고, 일관성 항($\lambda_c{=}0.1$)은 정지 유지(.82 대 .76)와 PSNR을 위해 유지했다. 행동을 공식 LAM으로 바꾸거나 빼면 복사보다 나빠져 \STARA{}의 기여가 확인된다.
+\begin{table}[H]
+\centering\small
+\caption{\textbf{CoinRun 검증 분할에서의 \STARD{} 설계 결정} (128장면, 15k step, 6-step 샘플링). $n$은 seed 수이며 $n{=}2$는 평균$\pm$표준편차다.}
+\label{tab:val}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l c cccccc}
+\toprule
+설정 & $n$ & PSNR $\uparrow$ & LPIPS $\downarrow$ & SSIM $\uparrow$ & donor gap $\uparrow$ & 방향 일치 $\uparrow$ & 정지 유지 $\uparrow$ \\
+\midrule
+\csname @@input\endcsname auto/tab_val_rows.tex
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{1-step shortcut 초기 검증(\STARDv{} 이전).} \cref{tab:sc}는 LPIPS 손실 도입 전 순수 shortcut 결과다. Zelda에서 움직이는 장면이 흐려져 AlexNet LPIPS가 악화(.210$\to$.241)됐고, 이를 메우려 넣은 AlexNet 손실이 \STARDv{}의 지표 해킹(\cref{sec:audit_hack})으로 이어졌다.
+\begin{table}[H]
+\centering\small
+\caption{\textbf{초기 순수 1-step shortcut 대 6-step EDM} (검증 분할, seed 1개, 16스텝, AlexNet LPIPS). 괄호는 정답의 정지 유지율이다.}
+\label{tab:sc}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{ll ccccc}
+\toprule
+게임 & 방법 & PSNR16 $\uparrow$ & LPIPS16 $\downarrow$ & donor gap $\uparrow$ & 정지 유지 & FPS $\uparrow$ \\
+\midrule
+\multirow{2}{*}{CoinRun (.616)} & EDM 6-step & 17.80 & .0546 & 6.96 & .681 & 8.1 \\
+ & Shortcut 1-step & \textbf{18.63} & \textbf{.0479} & \textbf{7.89} & .716 & \textbf{48.2} \\
+\midrule
+\multirow{2}{*}{Climber (.776)} & EDM 6-step & 19.95 & .073 & 7.05 & .452 & 8.1 \\
+ & Shortcut 1-step & \textbf{20.70} & \textbf{.071} & \textbf{7.65} & \textbf{.637} & \textbf{48.9} \\
+\midrule
+\multirow{2}{*}{Zelda (.291)} & EDM 6-step & 17.45 & \textbf{.210} & 1.04 & .038 & 8.2 \\
+ & Shortcut 1-step & \textbf{20.43} & .241 & \textbf{2.33} & \textbf{.313} & \textbf{49.1} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{\STARD{} v1 (EDM)의 P2 신뢰구간.} \cref{tab:ci}는 \cref{tab:main}의 \STARD{} v1 (EDM)과 TinyWorlds 또는 복사 간 차이에 대해 장면 단위로 10,000회 bootstrap한 결과다.
+\begin{table}[H]
+\centering\small
+\caption{\textbf{\STARD{} v1 (EDM)과 각 기준선 간 차이의 95\% 신뢰구간} (P2, test 64장면, AlexNet LPIPS). LPIPS 차이가 음수이거나 PSNR 차이가 양수이면 \STARD{} v1 (EDM)에 유리하다.}
+\label{tab:ci}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l cccc}
+\toprule
+ & \multicolumn{4}{c}{\STARD{} v1 (EDM) $-$ 각 열의 비교 기준} \\
+\cmidrule(lr){2-5}
+ & \multicolumn{2}{c}{전체 64장면} & \multicolumn{2}{c}{움직이는 장면 (상위 50\%)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+게임 & $\Delta$LPIPS vs TinyWorlds & $\Delta$LPIPS vs 복사 & $\Delta$LPIPS vs 복사 & $\Delta$PSNR vs 복사 \\
+\midrule
+\csname @@input\endcsname auto/tab_ci_rows.tex
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{\figdir/fig_compass.pdf}
+\caption{\textbf{행동 나침반.} 같은 문맥에서 \STARA{}의 9개 코드를 각각 8스텝 고정 입력한 마지막 프레임과 측정 광류다. 라벨 없이도 Jumper·Zelda·CoinRun에서 코드가 8방향 이동으로 정합된다.}
+\label{fig:compass}
+\end{figure}
+
+\FloatBarrier
+\section{\STARM{} 세부 결과 (CoinRun)}
+\label{app:starm}
+평가는 사전에 정한 검증 분할 96장면, 별도 확인 세트 96장면, 설계 고정 후 \textbf{한 번만} 실행한 test 96장면에서 수행했다. ``복귀''는 각 방법이 자기 위치 추정으로 $x\le0$이 될 때까지 왼쪽으로 이동한 뒤 비교한다.
+\begin{table}[H]
+\centering\small
+\caption{\textbf{\STARM{} 대 기억 없음} (CoinRun, Layout+Shortcut 1-step 렌더러). 괄호는 장면 paired bootstrap 95\% CI다.}
+\label{tab:starm}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l cc ccc}
+\toprule
+ & \multicolumn{2}{c}{검증 분할} & \multicolumn{3}{c}{test (1회)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+지표 & 기억 없음 & \STARM{} & 기억 없음 & \STARM{} & 차이 [95\% CI] \\
+\midrule
+루프 $k{=}16$ 배경 PSNR $\uparrow$ & 12.07 & \textbf{27.66} & 12.80 & \textbf{26.72} & +13.9 [12.9, 14.9] \\
+루프 $k{=}24$ 배경 PSNR $\uparrow$ & 11.24 & \textbf{26.89} & 11.53 & \textbf{25.88} & +14.3 [13.4, 15.3] \\
+루프 $k{=}16$ 배경 LPIPS $\downarrow$ & .242 & \textbf{.018} & .218 & \textbf{.029} & $-$.189 [$-$.212, $-$.166] \\
+복귀 $k{=}16$ 배경 PSNR $\uparrow$ & 13.44 & \textbf{27.75} & 14.62 & \textbf{26.83} & +12.2 [10.8, 13.5] \\
+복귀 $k{=}16$ 실제 위치 오차 (px) $\downarrow$ & 10.9 & \textbf{0.4} & 8.8 & \textbf{0.6} & $-$8.2 [$-$9.6, $-$6.9] \\
+\midrule
+진행 LPIPS 1--16 $\downarrow$ & \textbf{.044} & .045 & \textbf{.042} & .045 & +.003 [.001, .005] \\
+진행 LPIPS 17--24 $\downarrow$ & \textbf{.085} & .097 & \textbf{.082} & .092 & +.010 [.005, .015] \\
+진행 LPIPS 25--48 $\downarrow$ & \textbf{.121} & .139 & \textbf{.124} & .143 & +.019 [.006, .032] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{\figdir/lc_loop16_s0.png}\\[2pt]
+\includegraphics[width=\linewidth]{\figdir/lc_loop16_s40.png}
+\caption{\textbf{오른쪽 16스텝, 왼쪽 16스텝 루프} (CoinRun 검증 두 장면). 위 행 기억 없음, 아래 행 \STARM{}. \STARM{}은 $t{=}32$에서 출발 지형과 동전을 복원한다.}
+\label{fig:starm}
+\end{figure}
+
+\FloatBarrier
+\section{추가 정량 결과}
+\label{app:extra}
+\STARD{} v1 (EDM)의 P2 결과를 전체 장면과 이동 부분집합으로 나누어 \cref{tab:moving}에, 생성 스텝별 오차를 \cref{fig:horizon}에 제시한다.
+\begin{table}[H]
+\centering\small
+\caption{\textbf{\STARD{} v1 (EDM)의 P2 절대 수치 비교} (전체 test 64장면과 이동 부분집합, 16스텝, AlexNet LPIPS). \STARD{} v1 (EDM)과 기준선 간 차이의 신뢰구간은 \cref{tab:ci}에 제시한다.}
+\label{tab:moving}
+\setlength{\tabcolsep}{2.6pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l ccc ccc ccc ccc}
+\toprule
+ & \multicolumn{6}{c}{전체 64장면} & \multicolumn{6}{c}{움직이는 상위 50\%} \\
+\cmidrule(lr){2-7}\cmidrule(lr){8-13}
+ & \multicolumn{3}{c}{PSNR $\uparrow$} & \multicolumn{3}{c}{LPIPS $\downarrow$} & \multicolumn{3}{c}{PSNR $\uparrow$} & \multicolumn{3}{c}{LPIPS $\downarrow$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+게임 & 복사 & TW & \shortstack{\STARD{}\\v1 (EDM)} & 복사 & TW & \shortstack{\STARD{}\\v1 (EDM)} & 복사 & TW & \shortstack{\STARD{}\\v1 (EDM)} & 복사 & TW & \shortstack{\STARD{}\\v1 (EDM)} \\
+\midrule
+\csname @@input\endcsname auto/tab_moving_rows.tex
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{\figdir/fig_horizon.pdf}
+\caption{\textbf{\STARD{} v1 (EDM)의 생성 스텝별 오차} (P2, test). 주황색 선은 TinyWorlds, 청록색 선은 \STARD{} v1 (EDM), 회색 점선은 복사를 나타낸다.}
+\label{fig:horizon}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{\textbf{정답 없는 자유 행동 입력에서의 \STARDiii{}(4-step) 롤아웃 안정성} (test 16장면, 16스텝, EDM 6-step과 동일 시퀀스). 정지 유지는 이전 EDM 6-step $\to$ \textbf{\STARDiii{}} 변화를 함께 표기한다(괄호/회색은 정답 영상 값). 대비는 $\mathrm{std}(x_{16})/\mathrm{std}(x_0)$ 중앙값, 붕괴는 대비 $<0.5$ 또는 $>2.0$ 비율이다.}
+\label{tab:nonoracle}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l cc cc ccc}
+\toprule
+ & \multicolumn{2}{c}{정지 유지 (EDM$\to$\textbf{v3})} & \multicolumn{2}{c}{대비 비율 (v3)} & \multicolumn{3}{c}{붕괴 비율 (v3) $\downarrow$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+게임 & 정지 코드 & \textcolor{gray}{정답} & 고정 무작위 & 스텝별 무작위 & 정지 & 고정 & 스텝별 \\
+\midrule
+\csname @@input\endcsname auto/tab_nonoracle_v8_rows.tex
+\bottomrule
+\end{tabular}}
+\end{table}
+EDM 6-step에서 심각했던 정지 붕괴가 \STARDiii{}에서 크게 개선됐다(Zelda .16$\to$.68 대 정답 .76, PicoDoom .21$\to$.56 대 정답 .41). 또한 무작위 행동 붕괴율은 Ninja 8--15\%$\to$0\%, Sonic 11--12\%$\to$6\%로 줄었다. 단 PicoDoom에서 단일 회전 코드를 16스텝 연속 고정할 때 벽면 대비 저하(39\%)가 남으며, 정지·스텝별 무작위는 0\%다.
+
+
+\FloatBarrier
+\section{추가 분석}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{\figdir/fig_codes.pdf}
+\caption{\textbf{코드별 숨은 버튼 분포} $P(\text{버튼}\mid\text{코드})$, CoinRun test 레벨. 왼쪽 공식 LAM, 오른쪽 \STARA{}.}
+\label{fig:codes}
+\end{figure}
+
+\subsection{\STARA{} 상관 격자 해상도의 trade-off}
+\label{app:res16}
+\begin{table}[H]
+\centering\small
+\caption{\textbf{\STARA{} 상관 격자 해상도의 trade-off} (각 게임 검증 구간, EDM \STARD{} 16스텝, seed 1개). res8은 $8{\times}8$($\pm$16화소), res16은 $16{\times}16$($\pm$8화소)다.}
+\label{tab:res16}
+\setlength{\tabcolsep}{2.4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l ccccccccc}
+\toprule
+ & Climber & Pong & PicoDoom & Sonic & Zelda & Ninja & Jumper & Pole & CoinRun \\
+\midrule
+LPIPS16 res8 $\to$ res16 & .108$\to$\textbf{.073} & .027$\to$\textbf{.022} & .337$\to$\textbf{.324} & .446$\to$\textbf{.429} & .222$\to$\textbf{.210} & .057$\to$.057 & \textbf{.072}$\to$.080 & \textbf{.071}$\to$.075 & \textbf{.035}$\to$.056 \\
+donor gap & 4.48$\to$\textbf{7.05} & 4.54$\to$\textbf{5.15} & \textbf{.70}$\to$.52 & .06$\to$\textbf{.43} & \textbf{.73}$\to$.64 & 4.69$\to$\textbf{5.20} & 4.88$\to$\textbf{5.01} & \textbf{.42}$\to$.13 & \textbf{8.06}$\to$6.56 \\
+방향 일치 & .24$\to$\textbf{.81} & -- & .73$\to$\textbf{.79} & \textbf{.85}$\to$.66 & .96$\to$\textbf{.98} & .96$\to$\textbf{.97} & .97$\to$\textbf{.98} & \textbf{.82}$\to$.74 & .94$\to$.95 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+미세 이동이 많은 Climber만 res16 이득이 압도적이어서 \cref{tab:v8}에서는 Climber에 대해 EDM과 동일한 \texttt{res8} 공정 대조군(PSNR16 19.23/19.00, VGG16 .179)과 \texttt{res16} 변형(PSNR16 20.46/20.43, VGG16 .169)을 나란히 보고한다.
+
+\begin{table}[H]
+\centering\small
+\caption{\textbf{Climber에서 \STARD{} v1 (EDM)의 res8과 res16 비교} (P2, test). \cref{tab:main}의 EDM 열에서 Procgen 4개는 3-seed 평균(Climber res8 PSNR 17.99 dB)이며, 이 표는 seed 0 단독 비교(res8 17.65 대 res16 19.95 dB)다. res16 변형은 \cref{tab:main}의 EDM 평균에 포함하지 않았다.}
+\label{tab:climber16}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{l ccc ccc ccc}
+\toprule
+ & \multicolumn{3}{c}{PSNR $\uparrow$} & \multicolumn{3}{c}{LPIPS $\downarrow$} & \multicolumn{3}{c}{SSIM $\uparrow$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+ & \textcolor{gray}{복사} & TW & \STAR{} & \textcolor{gray}{복사} & TW & \STAR{} & \textcolor{gray}{복사} & TW & \STAR{} \\
+\midrule
+Climber res8 (seed 0) & 16.06 & 10.15 & 17.65 & .101 & .396 & .113 & .651 & .301 & .680 \\
+Climber res16 (seed 0) & 16.06 & 10.15 & \textbf{19.95} & .101 & .396 & \textbf{.100} & .651 & .301 & \textbf{.719} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{효과가 없었던 시도 (검증 분할, seed 1개)}
+\label{app:neg}
+다음 11개 시도는 검증 분할 감사에서 기각했다.
+\textbf{(1) Diffusion forcing}(20k): Zelda LPIPS가 복사보다 나빠지고(.313 대 .262) donor gap이 1.04$\to$.32로 붕괴했다.
+\textbf{(2) 잔차형 \STARD{}}: 정적 붕괴로 donor gap과 방향 일치가 무너졌다.
+\textbf{(3) \STARA{}·\STARD{} 공동 미세조정}: CoinRun만 개선되고 Climber는 악화됐다.
+\textbf{(4) Lookahead keyframe}: EDM 대비 소폭 개선(.0546$\to$.0511)에 그쳤다.
+\textbf{(5) Shortcut 수정안}(bootstrap 램프 + 1-step 일관성): CoinRun(.0479$\to$.0502)·Zelda 모두 악화.
+\textbf{(6) 희귀 타일 가중 플래너}: 상자 비율(.0067$\to$.0080)은 회복했으나 전체 품질 동등.
+\textbf{(7) 구조적 한계}: BigFish는 NPC 물고기 떼에 \STARA{}가 붙어 버튼 NMI .002에 그쳤다.
+\textbf{(8) 단순 덮어쓰기 기억(v4·v5)}: 생성 프레임 오도메트리(v4)와 플래너 입력 이력 덮어쓰기(v5) 모두 카메라가 정지하는 폐루프를 일으켰다(이동 비율 0--6\%).
+\textbf{(9) 학습형 기억}: 교차 attention KV 어댑터는 루프 이득 +2.7 dB에 그쳤고(영구 캔버스 +15.6 dB), MLP 위치 모델은 좌우 상쇄성을 잃어 복귀 성능이 하락했다.
+\textbf{(10) \STARDv{} (1-step Shortcut + AlexNet LPIPS)}: AlexNet만 과적합되고 독립 VGG16(6/9 패배)·FlatGrain·Pong 궤적이 악화되어 \STARDiii{}로 대체했다(\cref{sec:audit_hack}).
+\textbf{(11) 0\%-라벨 스크롤 보정 전경 가중치 (\texttt{fg\_w=8})}: 전역 카메라 이동을 상쇄해 작은 캐릭터 화소에 9배 가중치를 주는 손실을 Zelda·Ninja 검증에서 시험했으나, 두 게임 모두 독립 VGG16이 악화(Zelda .380$\to$.398, Ninja .123$\to$.139)되고 Zelda 돌벽이 뭉개지며 Ninja 빈 하늘에 가짜 표창 점이 생겨 기각했다. 한편 Zelda 장면 밀집 확인 결과 링크가 가려진 구간($s_{12}$)은 정답 영상 자체에서 터널 아래로 진입한 장면이었고, 순수 \STARDiii{}는 개활지와 터널 재등장 구간 모두에서 링크를 선명히 유지했다.
+
+\FloatBarrier
+\section{공개 TinyWorlds 체크포인트 감사 (F1--F4)}
+\label{app:audit}
+HuggingFace \texttt{AlmondGod/tinyworlds-models}의 체크포인트 18개를 저장된 config 그대로 불러 96개 창에서 평가했다.
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{\textbf{공개 TinyWorlds dynamics 감사.} 7개 중 Pong만 직전 토큰 복사를 넘는다.}
+\label{tab:audit}
+\begin{tabular}{lrcccc}
+\toprule
+게임 (step) & $K$ & NLL / U & 정확도 & 복사 & 학습손실 \\
+\midrule
+Sonic (97.5k) & 4096 & 60.7 / 8.3 & .071 & .349 & 47.1 \\
+Zelda (34k) & 256 & 15.3 / 5.5 & .003 & .456 & 15.7 \\
+Zelda (128k) & 256 & 19.1 / 5.5 & .004 & .456 & 17.5 \\
+PicoDoom (180k) & 4096 & 7.4 / 8.3 & .026 & .049 & 6.8 \\
+Pole Pos. (115k) & 1024 & 7.1 / 6.9 & .394 & .628 & 0.87 \\
+PicoDoom-mini (52.5k) & 1024 & 10.9 / 6.9 & .006 & .101 & 10.3 \\
+\textbf{Pong} (10k) & 64 & \textbf{0.08} / 4.2 & \textbf{.979} & .960 & 0.08 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{\figdir/fig_audit.pdf}
+\caption{공개 dynamics의 토큰 정확도(세로) 대 직전 토큰 복사(가로). 대각선 아래는 복사보다 나쁜 모델이다.}
+\label{fig:audit}
+\end{figure}
+
+\paragraph{F1--F4 요약.} \textbf{F1}: Sonic 공개 체크포인트는 가중치 노름 489, ECE 0.79로 학습이 붕괴했다. \textbf{F2}: 공개 \texttt{pole\_position}과 \texttt{picodoom} LAM(SHA-256 \texttt{3c1c862e}\ldots), \texttt{zelda}와 \texttt{pong} LAM(\texttt{ee07a8ea}\ldots)이 동일 파일이다. \textbf{F3}: Zelda·Pong·PicoDoom-mini dynamics는 \texttt{use\_actions=False} 무조건부 모델이며 데이터 사용률이 0.5--20\%다. \textbf{F4}: \texttt{use\_wandb=false} 시 크래시하며 기본 분할이 없다.
+
+\FloatBarrier
+\section{구현 세부}
+\label{app:hparams}
+\begin{table}[H]
+\centering\small
+\caption{\textbf{하이퍼파라미터.} \STARDiii{}는 9개 게임 모두 동일 손실·모델(LPIPS=0, $\alpha{=}0$)을 쓰며 데이터 설정(Sonic 프레임 간격 2, Zelda 좌우 반전 0.5, 비-Procgen 5게임 컷 제거)만 다르다.}
+\label{tab:hparams}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{ll|ll}
+\toprule
+\multicolumn{2}{c|}{\STARA{}} & \multicolumn{2}{c}{\STARDiii{} ($x_1$-Rectified Flow)} \\
+\midrule
+trunk 특징 / 상관 격자 & $16{\times}16$, 64ch / $8{\times}8$ (res8) & U-Net 폭 / 파라미터 & 64ch / 19.7M (EDM과 동일) \\
+상관 이웃 / 코드 & $5{\times}5$ / $\{-1,0,1\}^2$ (9) & 문맥 $L$ / 노이즈 $\sigma_c$ & 4 / $\mathcal{U}(0,0.2)$ \\
+배치 / lr / step & 128 / $3{\times}10^{-4}$ / 6k & 배치 / lr / step & 32 / $10^{-4}$ (AdamW) / 30k \\
+static 쌍 / 재구성 가중 & 0.15 / 움직임 10 & 시간 표집 $t$ & 90\% Logit-Normal(0,1) + 10\% $\mathcal{U}$ \\
+반전 등변 / VICReg & 0.1 / 1.0 (0.5 / 0.1) & 손실 / 일관성 & 순수 속도 L2 (\textbf{LPIPS=0}), $\lambda_c{=}0.1$ \\
+ & & 추론 샘플링 & 직선 Euler 2-step / 4-step, CFG 1.0 \\
+\midrule
+\multicolumn{4}{l}{\STARA{} 게임별: 사분면 pooling, jitter 끔 --- Ninja, Jumper, Climber, PicoDoom, Pole Position, Pong} \\
+\multicolumn{4}{l}{\phantom{\STARA{} 게임별: }전역 평균, 색 jitter·grayscale 켬 --- CoinRun, Zelda, Sonic; Climber res16만 격자 $16{\times}16$} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+연산 자원은 공용 서버 Tesla V100-PCIE-32GB 4장이다. \STARDiii{} 30k step 학습은 단일 V100에서 게임당 약 1.55시간 소요됐다.
+
+\FloatBarrier
+\section{\STARA{} 및 test 분할 참고 ablation}
+이 절의 test ablation은 설계를 고정한 뒤 사후 참고용으로만 수행했으며, 어떤 설계나 하이퍼파라미터를 선택하는 데도 사용하지 않았다. 색 jitter 유지 여부는 검증 분할 결과와 일반화 기준으로 결정했다.
+
+\begin{table}[H]
+\centering\small\setlength{\tabcolsep}{3pt}
+\caption{\textbf{\STARA{} 구성 요소 ablation} (CoinRun test 레벨 180--199, seed 3개 평균$\pm$표준편차).}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+설정 & 정지$\to$정지 & 사용 코드 & 광류 NMI & 버튼 NMI & 버튼 정확도 & 방향 정확도 \\
+\midrule
+\STARA{} 전체 & \textbf{100\%}{\scriptsize$\pm$0} & 9.0 & .344{\scriptsize$\pm$.010} & .165{\scriptsize$\pm$.007} & 47.5{\scriptsize$\pm$0.7} & 45.6{\scriptsize$\pm$0.5} \\
+$-$ 반대칭 인코더 & 33\%{\scriptsize$\pm$47} & 9.0 & .321{\scriptsize$\pm$.013} & .152{\scriptsize$\pm$.001} & 46.2{\scriptsize$\pm$0.7} & 44.7{\scriptsize$\pm$2.5} \\
+$-$ $5{\times}5$ 상관 (특징 차만) & 100\%{\scriptsize$\pm$0} & 9.0 & .341{\scriptsize$\pm$.008} & .161{\scriptsize$\pm$.003} & 47.1{\scriptsize$\pm$0.3} & 46.5{\scriptsize$\pm$1.3} \\
+$-$ 색 jitter / grayscale & 100\%{\scriptsize$\pm$0} & 9.0 & \textbf{.374}{\scriptsize$\pm$.003} & \textbf{.178}{\scriptsize$\pm$.001} & \textbf{48.4}{\scriptsize$\pm$0.0} & \textbf{48.4}{\scriptsize$\pm$0.0} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{\textbf{CoinRun test 분할 ablation (참고, EDM \STARD{}, seed 0, 15k step).} 순위는 \cref{tab:val}과 일치한다. 정답 버튼(14.01 dB)이 \STARA{}(15.69 dB)보다 낮은 이유는 버튼이 벽 충돌 시에도 동일해 실제 화면 변위를 담는 oracle \STARA{}와 다르기 때문이다(\cref{sec:limit}).}
+\label{tab:test_abl}
+\begin{tabular}{lccccc}
+\toprule
+설정 & PSNR & LPIPS & donor gap & 방향 일치 & 정지 유지 \\
+\midrule
+초기안 ($\alpha{=}5$, $\lambda_c{=}0.1$) & 15.69 & .097 & 3.80 & .159 & .82 \\
+$-$ 일관성 & 15.97 & .091 & 4.18 & .165 & .80 \\
+$-$ 문맥 노이즈 & 15.72 & .095 & 3.97 & \textbf{.177} & .79 \\
+$-$ 움직임 가중 (최종) & \textbf{18.69} & \textbf{.056} & \textbf{6.19} & .116 & \textbf{.84} \\
+행동 = 정답 버튼 & 14.01 & .129 & 2.58 & .122 & n/a \\
+행동 = 공식 LAM & 12.88 & .166 & 1.78 & .083 & .65 \\
+행동 없음 & 11.72 & .212 & 0 & .066 & .58 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\end{document}

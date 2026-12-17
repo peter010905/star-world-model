@@ -6,8 +6,8 @@
 
 ## 🎬 Demo Video & Paper
 
-- **[Full HD Demo Video v3 (MP4, 1920×1080)](demo/STAR_WorldModel_Demo_v3.mp4)** | **[YouTube Demo](https://youtu.be/spUVRhp_wHk)**
-- **[Final Paper PDF (20 pages)](paper/main.pdf)** — Full 5-section paper covering TinyWorlds Audit (F1–F7 + Scene Cuts), `STAR-A` Antisymmetric Local Correlation LAM, **`STAR-D v2` Metric-Hacking Audit & `STAR-D v3` (`x_1`-Prediction Rectified Flow, 0% LPIPS loss)**, and **`STAR-M` Persistent Tile Canvas Memory**.
+- **[Full HD Demo Video v3 (MP4, 1920×1080)](demo/STAR_WorldModel_Demo_v3.mp4)** | **[YouTube Demo v5 (6-game live play)](https://youtu.be/W-ab5NqwcD8)**
+- **[Final Paper PDF (24 pages)](paper/main.pdf)** — Full 5-section paper covering TinyWorlds Audit (F1–F7 + Scene Cuts), `STAR-A` Antisymmetric Local Correlation LAM, **`STAR-D v2` Metric-Hacking Audit & `STAR-D v3` (`x_1`-Prediction Rectified Flow, 0% LPIPS loss)**, and **`STAR-M` Persistent Tile Canvas Memory**.
 
 ---
 
@@ -51,6 +51,14 @@ All models trained with **0% action labels**; **VGG16** and **FlatGrain** are in
 | *9-Game Avg (Climber r8 fair)* | 17.61 / .236 | 19.20 / .273 | 20.79 / .118\* / .247 / 5.47 | **21.43** / .235 / **4.05** | 21.09 / **.224** / 4.23 | 2.50 → **3.68** |
 | **9-Game Avg (Climber r16)** | 17.61 / .236 | 19.20 / .273 | 20.79 / .118\* / .247 / 5.47 | **21.56** / .233 / **3.97** | 21.25 / **.223** / 4.14 | 2.50 → **3.76** |
 
+> **Climber fairness.** The P1 headline **9/9** wins and 4-step macro VGG16 of `.223` use **Climber (res16)**, with a 16×16 `STAR-A` correlation grid. P2 also uses `res16` for Climber.
+>
+> The following P1 comparisons use **Climber (res8)**, which matches the 8×8 grid of EDM 6-step.
+>
+> - Against **EDM 6-step**, 4-step v3 wins **8/9** on VGG16 (`.179` vs `.177` on Climber) and **8/9** on PSNR16 (`19.00` vs `19.20` dB). The 2-step model wins **9/9** on PSNR16 (`19.23` vs `19.20` dB on Climber).
+> - Against **`STAR-D v2`**, both v3 models win **8/9** on `FlatGrain`. On Climber, v3 scores `3.86` (2-step) and `3.89` (4-step) versus v2’s `3.84` (lower is better).
+> - Both models still beat **Copy** on 9-game macro VGG16, scoring `.224` (4-step) and `.235` (2-step) versus Copy’s `.236` (lower is better).
+
 - **vs `EDM 6-step`**: 9/9 games better on PSNR16, independent VGG16 (`-18%`, 95% CI `[-.054, -.045]`), and DonorGap (`2.50 → 3.76 dB`).
 - **vs `STAR-D v2`**: 9/9 games significantly cleaner on `FlatGrain` (`-24%` to `-27%`, CI `[-1.53, -1.19]`); 7/9 significantly better on independent `VGG16`.
 - **vs `Copy` baseline**: First model to beat Copy on the 9-game macro average (`VGG16 .223 vs .236`, CI `[-.022, -.005]`), winning **7/9 games on the top-50% moving subset** (including Zelda `.477 vs .486`).
@@ -58,10 +66,52 @@ All models trained with **0% action labels**; **VGG16** and **FlatGrain** are in
 
 ---
 
+## Protocols
+
+- **P1** compares models on 48 test scenes per game. Each rollout uses 4 context frames and predicts 32 steps. The primary metrics cover steps 1–16.
+- **P2** compares TinyWorlds and 4-step v3 on 64 test scenes per game, using identical starting frames for 16 steps. The speed comparison above uses 2-step v3.
+- **P3** measures map logic over 24 steps on 128 CoinRun validation scenes.
+- **P4** measures loop closure on test scenes after 16 steps right and 16 left (32 steps total). CoinRun and Climber each use 96 scenes, Ninja 85 and Jumper 65.
+
+P1–P3 use latent actions inferred from reference frame pairs. P4 supplies a fixed sequence of commands.
+
+## Installation & Reproduction
+
+From the repository root, create a Python 3.11 environment and run the CPU checks.
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+CUDA_VISIBLE_DEVICES="" pytest
+python -m star.diamond_rfx --help
+python -m star.stara --help
+```
+
+The tests use synthetic inputs and temporary files. Training and paper evaluation require CUDA, the original data, checkpoints and saved comparison outputs. These assets are external.
+
+For the TinyWorlds baselines, `--act lam` or tokenizer projection, put the root of an [AlmondGod/tinyworlds](https://github.com/AlmondGod/tinyworlds) checkout containing `models/` on `PYTHONPATH`. The interactive demo additionally uses Gradio and its client, and the CoinRun collector uses Procgen.
+
+```bash
+export PYTHONPATH="/path/to/tinyworlds${PYTHONPATH:+:$PYTHONPATH}"
+```
+
+- `STAR_ROOT` defaults to `/p` and contains `data/`, `runs/` and `eval/`. Set it before importing STAR. An HDF5 `test_start_frame` fixes the holdout after the game's initial skip. The final 10% of the fitting pool then serves as a diagnostic slice. The paper's v3 runs use `--excl_val 1` to exclude it from training. Without that attribute, the split defaults to 80/10/10.
+- `STAR_PAPER_WORK` defaults to `/p/paper2/work`. The audit scripts read baseline outputs and evaluation specifications under this directory.
+- `STAR_MOTION_MLP` defaults to `/r6/coinrun/motion_mlp8.pt` and selects the trained motion weights.
+
+Use `python -m star.audit_v8 <game> <run_root> <data_root> <out_dir>` for a validation audit with the required assets. **Do not rerun the one-shot held-out test in `star/test_v8.py`.** Preserve `test_audit.json` and the original output directory. The guard checks that file in the selected directory.
+
 ## 📁 Repository Structure
 
-- [`paper/main.pdf`](paper/main.pdf): Final 20-page paper PDF (Korean, NeurIPS layout).
-- [`star/diamond_rfx.py`](star/diamond_rfx.py): `STAR-D v3` (`x_1`-prediction Rectified Flow with exact MMSE `c_skip/c_out`, Logit-Normal `t`, zero LPIPS loss).
-- [`star/stara.py`](star/stara.py): `STAR-A` antisymmetric local-correlation FSQ latent action model.
-- [`star/diamond.py`](star/diamond.py): Baseline `STAR-D` EDM diffusion model.
-- [`demo/`](demo/): Full HD MP4 demo video (`STAR_WorldModel_Demo_v3.mp4`) and animated test GIFs.
+- [`paper/main.pdf`](paper/main.pdf) contains the 24-page paper in Korean and links to the v4 demo.
+- [`star/common.py`](star/common.py) loads frames, enforces split and episode boundaries, filters scene cuts and computes metrics.
+- [`star/rf_math.py`](star/rf_math.py) defines the MMSE coefficients, velocity error and Euler time grid.
+- [`star/diamond_rfx.py`](star/diamond_rfx.py) trains and evaluates `STAR-D v3` with Rectified Flow and zero LPIPS loss.
+- [`star/diamond.py`](star/diamond.py) implements the baseline `STAR-D` EDM diffusion model.
+- [`star/stara.py`](star/stara.py) infers discrete `STAR-A` actions with local correlation and FSQ.
+- [`star/starm_canvas.py`](star/starm_canvas.py) stores tile IDs and gates recall on revisits. The external `star_m` module (`MAPS`, `CODES`, `CEN`) and `motion_mlp8.pt` are not included. Tests supply maps, codes and a player mask directly.
+- [`star/test_v8.py`](star/test_v8.py) runs the one-shot held-out test.
+- [`star/audit_v8.py`](star/audit_v8.py) audits the validation split.
+- [`tests/`](tests/) contains CPU tests and the original README and CLI snapshots.
+- [`demo/`](demo/) contains the local v3 MP4, comparison GIFs and figures.

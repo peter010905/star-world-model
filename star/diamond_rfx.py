@@ -1,21 +1,17 @@
-"""STAR-D: action-conditioned pixel-space EDM diffusion world model (DIAMOND-style) on TinyWorlds latent actions.
+"""STAR-D v3: action-conditioned x1-prediction Rectified Flow with 0% LPIPS loss.
 
-x_{t+1} ~ D_theta( . | x_{t-L+1..t}, a_{t-L+1..t+1})   at 64x64, 3-step Euler sampling.
-  * EDM preconditioning (Karras+ 2022), sigma ~ logN(-0.4, 1.2) as in DIAMOND (Alonso+ NeurIPS 2024)
-  * AdaGN (scale/shift) injection of [action embeddings (L), noise level, context-noise level] into every ResBlock
-  * context-noise augmentation (GameNGen, Valevski+ 2024): past frames corrupted with sigma_ctx ~ U(0, ctx_max)
-  * action classifier-free guidance: actions dropped to a null token with p_drop; w at inference
-  * motion-weighted loss: per-pixel weight 1 + alpha |x_{t+1} - x_t|  (blocks the copy shortcut)
-Actions are the TinyWorlds entropy-regularised latent actions (16 FSQ codes), inferred by the frozen LAM.
+The model predicts a clean 64x64 frame along x_t = (1-t) z0 + t x1 using
+MMSE preconditioning. Training minimizes squared velocity error with 90%
+logit-normal and 10% uniform times, capped at 0.995. The Euler sampler
+uses the clean prediction directly on its last step.
 
-train: python -m star.diamond train --name d_full --seed 0
-eval : python -m star.diamond eval  --name d_full --seed 0 [--steps 3 --cfg 1.5]
-ctrl : python -m star.diamond ctrl  --name d_full --seed 0
+Run python -m star.diamond_rfx --help for train, eval, ctrl and clips.
 """
 import argparse, json, os, time, math, numpy as np, torch, torch.nn as nn, torch.nn.functional as F
+from star import rf_math
 from star.common import cutfree_windows, ROOT, load_frames, Windows, GAMES, psnr, ssim, lpips, seed_all, JsonLog, split_boundaries, episode_ids
-from star.models import make_lam
 
+# Legacy flags: --alpha is unused by the RF loss. --smin only affects output tags, not the RF grid.
 p = argparse.ArgumentParser()
 p.add_argument("cmd", choices=["train", "eval", "ctrl", "clips"]); p.add_argument("--name", required=True); p.add_argument("--seed", type=int, default=0)
 p.add_argument("--game", default="sonic"); p.add_argument("--lam", default=None)
@@ -72,6 +68,7 @@ NA = {"lam": 16, "gt": 6}.get(a.act, 9); NULL = NA
 SD = a.sd or (0.2 if a.resid else 0.5)                                      # sigma_data
 PMEAN = a.pmean if a.pmean is not None else (-0.4 + math.log(SD / 0.5)); SMAX = 5.0 * SD / 0.5
 if a.act == "lam":
+    from star.models import make_lam
     lam = make_lam().cuda().eval(); lam.load_state_dict(torch.load(f"{a.lam}/best.pt"))
     for q in lam.parameters(): q.requires_grad_(False)
 elif a.act == "flow":
@@ -295,16 +292,7 @@ def fg_weight(x0, x1, fg_w=8.0, r=4):
     return 1.0 + fg_w * fg
 
 def rf_coeffs(t):
-    """Exact MMSE EDM-style preconditioning for Rectified Flow x_t = (1-t) z + t x_1.
-    Guarantees c_skip(0)=0 (zero z0 grain leak!), c_skip(1)=1, c_out(1)=0 (exact clean identity), unit target variance."""
-    t4 = t[:, None, None, None]
-    omt = 1.0 - t4
-    denom = omt ** 2 + (t4 * SD) ** 2
-    denom_sq = denom.sqrt()
-    c_skip = (t4 * (SD ** 2)) / denom
-    c_out  = (omt * SD) / denom_sq
-    c_in   = 1.0 / denom_sq
-    return c_skip, c_out, c_in, denom, denom_sq
+    return rf_math.rf_coeffs(t, SD)
 
 def denoise(model, x, t, ctx, acts, ctx_sigma, cond_img=None):
     """Rectified Flow x1-prediction with exact preconditioning (t in [0, 1])."""
@@ -334,9 +322,7 @@ def sample(model, ctx, acts, steps=4, cfg=1.0, ctx_sigma=0.0, gen=None, smin=Non
     if ctx_sigma > 0: ctx = ctx + ctx_sigma * noise(ctx.shape)
     cs = torch.full((B,), ctx_sigma, device=dev)
     # Slightly denser near clean end (t -> 1) via power schedule 1 - (1 - u)^1.3 for crisp high-freq pixel art
-    u = torch.linspace(0.0, 1.0, steps + 1, device=dev)
-    ts = 1.0 - (1.0 - u) ** 1.3
-    ts[0] = 0.0; ts[-1] = 1.0
+    ts = rf_math.rf_time_grid(steps, device=dev)
     x = noise((B, 3, 64, 64)).clone()
     for k in range(steps):
         tk = ts[k].expand(B)
@@ -516,12 +502,11 @@ if a.cmd == "train":
         tt = torch.where(torch.rand(Bn, device=x.device) < 0.1, t_u, t_ln).clamp(0.0, 0.995)
         t4 = tt[:, None, None, None]
         xt = (1.0 - t4) * z0 + t4 * tgt
-        c_skip, c_out, c_in, denom, denom_sq = rf_coeffs(tt)
         with torch.autocast('cuda', dtype=torch.float16):
             d, F_pred = denoise(net, xt, tt, ctx, A, cs, cimg)
             d = d.float(); F_pred = F_pred.float()
         # Exact analytical singularity-free velocity error: (x_hat - x_1)/(1 - t) = (SD/denom_sq)*F_pred + (t*SD^2*z0 - (1-t)*tgt)/denom
-        v_err = (SD / denom_sq) * F_pred + (t4 * (SD ** 2) * z0 - (1.0 - t4) * tgt) / denom
+        v_err = rf_math.velocity_error(F_pred, z0, tgt, tt, SD)
         # Exact L2 Rectified Flow velocity loss (mathematically exact continuity-equation ODE, zero LPIPS hacking!)
         if a.fg_w > 0:
             fw = fg_weight(x[:, a.L - 1], frame_tgt, fg_w=a.fg_w)
@@ -545,6 +530,7 @@ if a.cmd == "train":
             kx = torch.tensor([[-1., 0., 1.], [-2., 0., 2.], [-1., 0., 1.]], device=d.device)
             sob = lambda im: torch.cat([F.conv2d(im.mean(1, keepdim=True), kx[None, None], padding=1), F.conv2d(im.mean(1, keepdim=True), kx.T[None, None], padding=1)], 1)
             le = (sob((d[low] + (base[low] if a.resid else 0)).clamp(-1, 1)) - sob(frame_tgt[low])).abs().mean(); loss = loss + a.edge * le; extra["edge"] = float(le)
+        # --cf mixes units: per is velocity MSE and pern is x1 MSE. Disabled by default.
         if a.cf > 0 and not a.noact:                                # counterfactual margin: the true action must explain x_{t+1} better
             perm = torch.randperm(A.shape[0], device=A.device); An = A.clone(); An[:, -1] = A[perm, -1]
             neq = (An[:, -1] != A[:, -1]) & (A[:, -1] != NULL)

@@ -1,11 +1,18 @@
 """One-shot held-out TEST evaluation for STAR-D v3 (x-pred Rectified Flow, ZERO LPIPS).
 Refuses to re-run if test_audit.json already exists.
-Usage: python3 /v8/test_v8.py <game> <run_root> <data_root> <out_dir>
+Usage: python -m star.test_v8 <game> <run_root> <data_root> <out_dir>
 """
-import json, os, subprocess, sys, numpy as np, torch, torch.nn.functional as F, lpips
+import sys
+
+if len(sys.argv) < 5:
+    print("Usage: python -m star.test_v8 <game> <run_root> <data_root> <out_dir>", file=sys.stderr)
+    sys.exit(2)
+
+import json, os, subprocess, numpy as np, torch, torch.nn.functional as F, lpips
 from PIL import Image
 from star.common import GAMES, load_frames
 
+PAPER_WORK = os.environ.get("STAR_PAPER_WORK", "/p/paper2/work")
 game, run_root, data_root, out_dir = sys.argv[1:5]
 os.makedirs(out_dir, exist_ok=True)
 audit_path = f'{out_dir}/test_audit.json'
@@ -19,8 +26,8 @@ X = load_frames(game, device='cpu').numpy()
 cf = json.load(open(f'{run_root}/runs/{game}/diam_rfx_s0/config.json'))
 S = GAMES[game]['stride'] * int(cf.get('skip', 1))
 
-v7_edm = f'/p/paper2/work/v7/res_test/{game}/edm6'
-v7_v2  = f'/p/paper2/work/v7/res_test/{game}/sclp_s1'
+v7_edm = f'{PAPER_WORK}/v7/res_test/{game}/edm6'
+v7_v2  = f'{PAPER_WORK}/v7/res_test/{game}/sclp_s1'
 spec = json.load(open(f'{v7_edm}/spec.json'))
 starts = spec['rollout']['starts']; H = spec['rollout']['horizon']
 pst = spec['probe']['starts']
@@ -177,7 +184,7 @@ np.savez_compressed(f'{out_dir}/per_scene.npz',
     **{f'{m}_{k}': v for m, d in per_sc.items() for k, v in d.items()})
 
 # 4) Exact Non-Oracle rollout stability (matching Appendix Table 12!) for 2-step & 4-step
-no_spec = f'/p/paper2/work/extra/nonoracle_{game}.json.spec.json'
+no_spec = f'{PAPER_WORK}/extra/nonoracle_{game}.json.spec.json'
 sp_no = json.load(open(no_spec))
 no_starts = sp_no['probe']['starts']; no_H = sp_no['probe']['horizon']
 G_no = np.stack([np.moveaxis(X[s:s + no_H * S + 1:S].astype(np.float32) / 127.5 - 1, -1, 1) for s in no_starts])

@@ -1,14 +1,25 @@
-import json, os, subprocess, sys, time, numpy as np, torch, torch.nn.functional as F, lpips
+"""Audit STAR-D v3 against EDM and v2 on the validation (val) split.
+
+Usage: python -m star.audit_v8 <game> <run_root> <data_root> <out_dir>
+"""
+import sys
+
+if len(sys.argv) < 5:
+    print("Usage: python -m star.audit_v8 <game> <run_root> <data_root> <out_dir>", file=sys.stderr)
+    sys.exit(2)
+
+import json, os, subprocess, time, numpy as np, torch, torch.nn.functional as F, lpips
 from PIL import Image
 from star.common import GAMES, load_frames, split_boundaries, episode_ids
 
+PAPER_WORK = os.environ.get("STAR_PAPER_WORK", "/p/paper2/work")
 game, run_root, data_root, out_dir = sys.argv[1:5]
 os.makedirs(out_dir, exist_ok=True)
 import star.common as sc
 os.environ['STAR_ROOT'] = data_root; sc.ROOT = data_root
 X = load_frames(game, device='cpu').numpy(); _cf = json.load(open(f'{run_root}/runs/{game}/diam_rfx_s0/config.json')); S = GAMES[game]['stride'] * int(_cf.get('skip', 1))
-v7_edm = f'/p/paper2/work/v7/res/{game}/edm6'
-v7_v2  = f'/p/paper2/work/v7/res/{game}/sclp_s1' if os.path.exists(f'/p/paper2/work/v7/res/{game}/sclp_s1/ours.npz') else f'/p/paper2/work/v4/f1/res/{game}/sclp_s1'
+v7_edm = f'{PAPER_WORK}/v7/res/{game}/edm6'
+v7_v2  = f'{PAPER_WORK}/v7/res/{game}/sclp_s1' if os.path.exists(f'{PAPER_WORK}/v7/res/{game}/sclp_s1/ours.npz') else f'{PAPER_WORK}/v4/f1/res/{game}/sclp_s1'
 spec = json.load(open(f'{v7_edm}/spec.json'))
 starts = spec['rollout']['starts']; H = spec['rollout']['horizon']
 pst = spec['probe']['starts']

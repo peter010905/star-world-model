@@ -1,0 +1,17 @@
+# Models, data loading and evaluation
+torch>=2.0
+torchvision
+numpy
+h5py
+einops
+lpips
+Pillow
+scipy
+
+# Optical flow, plots and video export
+opencv-python
+matplotlib
+imageio[ffmpeg]
+
+# Optional applications use Gradio (star.demo) or Procgen (star.coinrun).
+# TinyWorlds and the external STAR-M assets are described in README.md.
