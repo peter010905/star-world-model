@@ -28,7 +28,7 @@ def test_demo_and_local_links():
     assert "4bbOImwTi-Y" not in README
     assert "still contains the earlier YouTube link" not in README
     assert "Earlier PDF only" not in README
-    assert "](https://youtu.be/W-ab5NqwcD8)" in README
+    assert "](https://youtu.be/umsNHi348Zc)" in README
     links = set(relative_links(README))
     assert "paper/main.pdf" in links
     assert any(link.startswith("demo/") and link.endswith(".mp4") for link in links)

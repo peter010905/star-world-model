@@ -6,7 +6,7 @@
 
 ## 🎬 Demo Video & Paper
 
-- **[Full HD Demo Video v3 (MP4, 1920×1080)](demo/STAR_WorldModel_Demo_v3.mp4)** | **[YouTube Demo v5 (6-game live play)](https://youtu.be/W-ab5NqwcD8)**
+- **[Full HD Demo Video v3 (MP4, 1920×1080)](demo/STAR_WorldModel_Demo_v3.mp4)** | **[YouTube Demo v6 (6-game live play)](https://youtu.be/umsNHi348Zc)**
 - **[Final Paper PDF (24 pages)](paper/main.pdf)** — Full 5-section paper covering TinyWorlds Audit (F1–F7 + Scene Cuts), `STAR-A` Antisymmetric Local Correlation LAM, **`STAR-D v2` Metric-Hacking Audit & `STAR-D v3` (`x_1`-Prediction Rectified Flow, 0% LPIPS loss)**, and **`STAR-M` Persistent Tile Canvas Memory**.
 
 ---

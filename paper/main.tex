@@ -39,7 +39,7 @@
 \newcommand{\captionof}[1]{\def\@captype{#1}\caption}
 \makeatother
 
-\newcommand{\ytlink}{https://youtu.be/W-ab5NqwcD8}
+\newcommand{\ytlink}{https://youtu.be/umsNHi348Zc}
 \title{움직임이 곧 행동이다:\\라벨 없는 게임 영상으로 배우는 실시간 월드 모델 \STAR{}}
 \author{황규태 (20222139) \\ 국민대학교 소프트웨어융합대학 메타버스컴퓨팅 기말고사 대체 프로젝트 \\ 주제 분류: World Models \\ 코드: \url{https://github.com/peter010905/star-world-model} \\ {\small (\texttt{github.com/AlmondGod/tinyworlds} 기반)} \\ \textbf{구동 시연 영상(YouTube): \url{\ytlink}}}
 
@@ -540,7 +540,7 @@ Climber & 96 & \textbf{15.86} & 15.31 & $-$0.6 [$-$0.9, $-$0.3] & $-$0.4 & .317 
 구간 (초) & 장면 & 내용 \\
 \midrule
 0.0--4.5 & 제목 & TinyWorlds 대비 9/9, 지표 해킹 0, 영구 기억의 세 결과 요약 \\
-\textbf{4.5--41.5} & \textbf{실시간 조작 (Live Play)} & 방향키 입력열에 따라 \STARDiii{}(4-step)가 매 프레임을 새로 생성한 녹화로, 웹 콘솔과 같은 체크포인트·샘플러·게임별 키 매핑을 쓴다. 정답 영상 없이 미학습 test 장면에서 시작하며, 오른쪽 패널에 현재 입력과 $3{\times}3$ 코드가 표시된다. CoinRun (4.5--11.5), Zelda (11.5--16.8), Jumper (16.8--22.8), PicoDoom (22.8--29.2), Pole Position (29.2--35.2), Pong (35.2--41.5). 게임마다 test 장면 64--128개 $\times$ 입력열 3--7개를 생성하고, 정답 없이 계산한 안정성 점수(\STARA{} 입력 일치율·프레임 급변·선명도·색 변화) 상위 녹화를 육안으로 검토해 골랐다(화면에 표기). 무작위 녹화의 한계는 \cref{sec:limit} 참조. \\
+\textbf{4.5--41.5} & \textbf{실시간 조작 (Live Play)} & 방향키 입력열에 따라 \STARDiii{}(4-step)가 매 프레임을 새로 생성한 녹화로, 웹 콘솔과 같은 체크포인트·샘플러·게임별 키 매핑을 쓴다. 정답 영상 없이 미학습 test 장면에서 시작하며, 오른쪽 패널에 현재 입력과 $3{\times}3$ 코드가 표시된다. CoinRun (4.5--11.5), Zelda (11.5--16.8), Jumper (16.8--22.8), PicoDoom (22.8--29.2), Pole Position (29.2--35.2), Pong (35.2--41.5). 게임마다 test 장면 64--384개 $\times$ 입력열 3--10개를 생성하고, 정답 없이 계산한 안정성 점수(\STARA{} 입력 일치율·프레임 급변·선명도·색 변화, Jumper는 화면 중앙 캐릭터의 벽 겹침 포함) 상위 녹화를 육안으로 검토해 골랐다(화면에 표기). 무작위 녹화의 한계는 \cref{sec:limit} 참조. \\
 41.5--53.0 & TinyWorlds 대 \STARDiii{} & 9개 게임의 정답 $|$ TinyWorlds (2.1 FPS) $|$ \STARDiii{}를 P2 test 장면에서 16스텝까지 동시 재생 \\
 53.0--63.4 & 지표 해킹(metric hacking) 감사 & Zelda·PicoDoom·Ninja·Pong에서 정답 $|$ v1 EDM 6-step $|$ v2 $|$ v3를 32스텝까지 비교 \\
 63.4--74.4 & \STARM{} 루프 & CoinRun(+13.9 dB)·Ninja(+4.5 dB) test 왕복 루프에서 기억 없음과 \STARM{} 비교 \\
